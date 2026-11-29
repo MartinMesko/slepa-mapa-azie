@@ -204,8 +204,8 @@ input{-webkit-user-select:text;user-select:text}
   .opts{gap:6px}
   .opt{padding:9px 10px;font-size:14px;line-height:1.2;min-height:46px}
   .list{max-height:min(24vh,180px)}
-  .lbl{font-size:10.5px;padding:2px 5px 2px 4px;gap:3px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-  .lbl i{width:6px;height:6px}
+  .lbl{font-size:10px;padding:2px 5px 2px 3px;gap:3px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .lbl i{width:5px;height:5px}
   .lbl.sel,.lbl.target{font-size:12px;padding:4px 8px}
   #lblnote{left:max(10px,env(safe-area-inset-left,0px));font-size:11.5px}
 }
@@ -314,9 +314,22 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ m: mastery
 
 /* ---------- geometry helpers ---------- */
 const D2R = Math.PI / 180;
-const W = GEO.lon1 - GEO.lon0, H = GEO.y1 - GEO.y0, CX = (GEO.lon0 + GEO.lon1) / 2, CY = (GEO.y0 + GEO.y1) / 2;
-const mercY = lat => Math.log(Math.tan(Math.PI / 4 + lat * D2R / 2)) / D2R;
-const wx = lon => lon - CX, wz = lat => -(mercY(lat) - CY);
+// The map uses the same projection as the school worksheet (Lambert azimuthal equal-area centred on Asia),
+// so every coast has the shape the learner will see on the blank map in class.
+const W = GEO.x1 - GEO.x0, H = GEO.y1 - GEO.y0, CX = (GEO.x0 + GEO.x1) / 2, CY = (GEO.y0 + GEO.y1) / 2;
+const SIN0 = Math.sin(GEO.lat0 * D2R), COS0 = Math.cos(GEO.lat0 * D2R);
+function proj(lon, lat) {                 // lon/lat -> centred map units, north up
+  const l = (lon - GEO.lon0) * D2R, p = lat * D2R, cp = Math.cos(p), sp = Math.sin(p), cl = Math.cos(l);
+  const k = GEO.k * Math.sqrt(2 / Math.max(1e-9, 1 + SIN0 * sp + COS0 * cp * cl));
+  return [k * cp * Math.sin(l) - CX, k * (COS0 * sp - SIN0 * cp * cl) - CY];
+}
+const wxz = (lon, lat) => { const q = proj(lon, lat); return [q[0], -q[1]]; };   // -> x, z in the 3D scene
+function latOf(x, y) {                    // latitude of a point given in centred map units
+  const X = (x + CX) / GEO.k, Y = (y + CY) / GEO.k, rho = Math.hypot(X, Y);
+  if (rho < 1e-9) return GEO.lat0;
+  const c = 2 * Math.asin(Math.min(1, rho / 2));
+  return Math.asin(Math.max(-1, Math.min(1, Math.cos(c) * SIN0 + Y * Math.sin(c) * COS0 / rho))) / D2R;
+}
 const LAND_H = 0.9;
 const polys = LAND.map(p => p.map(r => { const o = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; o.push([x / GEO.q - W / 2, y / GEO.q - H / 2]); } return o; }));
 let seed = 7;
@@ -350,22 +363,33 @@ function tracePolys(ctx) {
   }
 }
 function paintLand() {
+  // colour every texel by its real latitude (ice, taiga, steppe, tropics), then add deserts and highlands
+  const sw = CW >> 1, sh = CH >> 1, sm = document.createElement('canvas'); sm.width = sw; sm.height = sh;
+  const sg = sm.getContext('2d'), img = sg.createImageData(sw, sh), d = img.data;
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const stops = [[90, '#f3f6f4'], [82, '#f3f6f4'], [74, '#dbe7da'], [66, '#a9cba3'], [57, '#8fbf8b'], [49, '#a7cc8c'], [42, '#c6d596'], [33, '#b9d38e'], [23, '#93c981'], [8, '#72be78'], [-12, '#63b571'], [-90, '#63b571']].map(q => [q[0], hex(q[1])]);
+  const sand = hex('#efdca4'), rock = hex('#cdb690'), U = GEO.k * D2R;
+  const blobs = [[46, 23, 14], [28, 24, 13], [41, 33, 7], [56, 32, 8], [61, 41, 9], [82, 39.5, 8], [104, 43, 10], [71, 27, 5], [32, 15, 9]].map(q => [...proj(q[0], q[1]), q[2] * U, sand, 0.9])
+    .concat([[88, 33, 10], [72, 37, 5], [96, 48, 6], [50, 33, 4], [100, 30, 5]].map(q => [...proj(q[0], q[1]), q[2] * U, rock, 0.75]));
+  for (let j = 0, o = 0; j < sh; j++) {
+    const y = (0.5 - (j + 0.5) / sh) * H;
+    for (let i = 0; i < sw; i++, o += 4) {
+      const x = ((i + 0.5) / sw - 0.5) * W, lat = latOf(x, y);
+      let k = 0; while (k < stops.length - 2 && lat < stops[k + 1][0]) k++;
+      const A = stops[k], Bq = stops[k + 1], t = Math.max(0, Math.min(1, (A[0] - lat) / (A[0] - Bq[0])));
+      let r = A[1][0] + (Bq[1][0] - A[1][0]) * t, g = A[1][1] + (Bq[1][1] - A[1][1]) * t, b = A[1][2] + (Bq[1][2] - A[1][2]) * t;
+      for (const q of blobs) {
+        const dd = Math.hypot(x - q[0], y - q[1]) / q[2];
+        if (dd >= 1) continue;
+        const u = dd < 0.5 ? 0 : (dd - 0.5) / 0.5, w = q[4] * (1 - u * u * (3 - 2 * u));
+        r += (q[3][0] - r) * w; g += (q[3][1] - g) * w; b += (q[3][2] - b) * w;
+      }
+      d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
+    }
+  }
+  sg.putImageData(img, 0, 0);
   const c = document.createElement('canvas'); c.width = CW; c.height = CH;
-  const g = c.getContext('2d');
-  const stops = [[82, '#f3f6f4'], [74, '#dbe7da'], [66, '#a9cba3'], [57, '#8fbf8b'], [49, '#a7cc8c'], [42, '#c6d596'], [33, '#b9d38e'], [23, '#93c981'], [8, '#72be78'], [-11.5, '#63b571']];
-  const grad = g.createLinearGradient(0, 0, 0, CH);
-  for (const [lat, col] of stops) grad.addColorStop(clamp(cyOf(mercY(lat) - CY) / CH, 0, 1), col);
-  g.fillStyle = grad; g.fillRect(0, 0, CW, CH);
-  const blob = (lon, lat, r, col, a) => {
-    const x = cxOf(wx(lon)), y = cyOf(mercY(lat) - CY), R = r * CW / W;
-    g.save(); g.translate(x, y); g.scale(1, 1 / Math.cos(lat * D2R));
-    const rg = g.createRadialGradient(0, 0, 0, 0, 0, R);
-    rg.addColorStop(0, col); rg.addColorStop(0.55, col); rg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.globalAlpha = a; g.fillStyle = rg; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.restore();
-  };
-  const sand = '#efdca4', rock = '#cdb690';
-  [[46, 23, 14], [28, 24, 13], [41, 33, 7], [56, 32, 8], [61, 41, 9], [82, 39.5, 8], [104, 43, 10], [71, 27, 5], [32, 15, 9]].forEach(b => blob(b[0], b[1], b[2], sand, 0.9));
-  [[88, 33, 10], [72, 37, 5], [96, 48, 6], [50, 33, 4], [100, 30, 5]].forEach(b => blob(b[0], b[1], b[2], rock, 0.75));
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(sm, 0, 0, CW, CH);
   const t = new THREE.CanvasTexture(c);
   t.repeat.set(1 / W, 1 / H); t.offset.set(0.5, 0.5);
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -484,7 +508,8 @@ scene.add(board);
   for (const [pts, n, h] of R) for (let i = 0; i < n; i++) {
     const f = n === 1 ? 0 : i / (n - 1) * (pts.length - 1), k = Math.min(Math.floor(f), pts.length - 2), u = f - k;
     const lon = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u, lat = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u;
-    list.push({ x: wx(lon) + (rnd() - 0.5) * 1.1, z: wz(lat) + (rnd() - 0.5) * 1.1, h: h * (0.7 + rnd() * 0.5), a: rnd() * 6 });
+    const q = wxz(lon, lat);
+    list.push({ x: q[0] + (rnd() - 0.5) * 1.1, z: q[1] + (rnd() - 0.5) * 1.1, h: h * (0.7 + rnd() * 0.5), a: rnd() * 6 });
   }
   const cone = new THREE.ConeGeometry(1, 1, 5);
   const rock = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: 0x9b8a72, roughness: 1, flatShading: true }), list.length);
@@ -508,7 +533,8 @@ const boats = [[62, 9, 5.5, 3.5, 0.11], [149, 17, 8, 4.5, -0.07]].map(([lon, lat
   const sail = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.9, 3), new THREE.MeshLambertMaterial({ color: 0xfffbf0 }));
   sail.position.y = 1.5;
   g.add(hull, sail); scene.add(g);
-  return { g, cx: wx(lon), cz: wz(lat), rx, ry, sp, ph: rnd() * 6 };
+  const q = wxz(lon, lat);
+  return { g, cx: q[0], cz: q[1], rx: rx * 1.5, ry: ry * 1.5, sp, ph: rnd() * 6 };
 });
 
 /* ---------- pins ---------- */
@@ -528,7 +554,8 @@ const pins = ITEMS.map((it, i) => {
   const disc = new THREE.Mesh(discGeo, discMat); disc.position.y = 0.04;
   g.add(disc, stem, head);
   const baseY = it.land ? LAND_H : 0;
-  g.position.set(wx(it.lon), baseY, wz(it.lat));
+  const q = wxz(it.lon, it.lat);
+  g.position.set(q[0], baseY, q[1]);
   g.visible = false; scene.add(g);
   const el = document.createElement('div'); el.className = 'lbl';
   el.style.setProperty('--c', CATS[it.cat].css);
@@ -546,7 +573,7 @@ let ringPin = null;
 /* ---------- camera rig ---------- */
 const cam = { tx: 0, tz: 0, dist: 220, az: 0, pol: 0.62 };
 let tween = null, flew = false, fit = 220, vw = 1, vh = 1;
-const TILT = 0.62;
+const TILT = 0.52;
 function applyCam() {
   cam.pol = clamp(cam.pol, 0.02, 1.12);
   cam.dist = clamp(cam.dist, 14, fit * 1.25);
@@ -604,8 +631,10 @@ function resize() {
   camera.aspect = vw / vh;
   const { topH, cardH } = frameView();
   const occ = Math.min(topH + cardH, vh * 0.6);
-  const tv = Math.tan(camera.fov * D2R / 2), free = (vh - occ) / vh;
-  fit = Math.max((camera.aspect < 0.8 ? 86 : W / 2 + 8) / (tv * camera.aspect), (H / 2 * Math.cos(TILT) * 1.17) / (tv * free));
+  // on a phone keep a strip above and below the map free: names that do not fit on the map go there
+  const portrait = camera.aspect < 0.8, strip = portrait ? 60 : 0;
+  const tv = Math.tan(camera.fov * D2R / 2), free = Math.max(0.25, (vh - occ - strip) / vh);
+  fit = Math.max((portrait ? W / 2 + 1 : W / 2 + 8) / (tv * camera.aspect), (H / 2 * Math.cos(TILT) * 1.17) / (tv * free));
   pinK = clamp(Math.min(vw, vh) / 700, 0.62, 1);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   fx.width = Math.round(vw * dpr); fx.height = Math.round(vh * dpr); fxc.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1258,7 +1287,7 @@ function placeLabels() {
     let best = null, bestScore = 1e9;
     for (let cy = B.t + hh; cy <= B.b - hh; cy += 6) for (let cx = B.l + hw; cx <= B.r - hw; cx += 8) {
       const ax = clamp(p.sx, cx - hw + 5, cx + hw - 5), ay = clamp(p.sy, cy - hh + 2, cy + hh - 2), dist = Math.hypot(ax - p.sx, ay - p.sy);
-      if (dist >= bestScore || dist < p.hr + 3) continue;
+      if (dist >= bestScore || dist < p.hr + 3 || dist > 120) continue;      // a very long line would confuse more than help
       const r = { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh, p };
       let bad = false;
       for (const q of placed) if (hitRect(r, q)) { bad = true; break; }

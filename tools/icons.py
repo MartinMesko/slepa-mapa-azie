@@ -14,19 +14,25 @@ geo = json.loads(re.search(r'const GEO=(\{.*?\});', src).group(1))
 land = json.loads(re.search(r'const LAND=(\[.*\]);', src, re.S).group(1))
 
 
-def merc(lat):
-    return math.degrees(math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)))
+SIN0, COS0 = math.sin(math.radians(geo['lat0'])), math.cos(math.radians(geo['lat0']))
 
 
-# square window around Asia, in lon / mercator-y degrees
-LON0, LON1 = 26.0, 182.0
-YC = (merc(-11) + merc(77)) / 2
-Y0, Y1 = YC - (LON1 - LON0) / 2, YC + (LON1 - LON0) / 2
+def proj(lon, lat):
+    """Same Lambert azimuthal equal-area projection as the app (map units)."""
+    l, p = math.radians(lon - geo['lon0']), math.radians(lat)
+    k = geo['k'] * math.sqrt(2 / (1 + SIN0 * math.sin(p) + COS0 * math.cos(p) * math.cos(l)))
+    return k * math.cos(p) * math.sin(l), k * (COS0 * math.sin(p) - SIN0 * math.cos(p) * math.cos(l))
+
+
+# square window inside the map frame, in map units
+SIDE = geo['y1'] - geo['y0']
+XA = (geo['x0'] + geo['x1']) / 2 - SIDE / 2 + 3
+YA = geo['y0']
 S = 2048
 
 
 def to_px(x, y):
-    return ((x - LON0) / (LON1 - LON0) * S, (1 - (y - Y0) / (Y1 - Y0)) * S)
+    return ((x - XA) / SIDE * S, (1 - (y - YA) / SIDE) * S)
 
 
 rings = []
@@ -35,7 +41,7 @@ for poly in land:
         pts, x, y = [], 0, 0
         for i in range(0, len(r), 2):
             x += r[i]; y += r[i + 1]
-            pts.append(to_px(x / geo['q'] + geo['lon0'], y / geo['q'] + geo['y0']))
+            pts.append(to_px(x / geo['q'] + geo['x0'], y / geo['q'] + geo['y0']))
         rings.append((ri == 0, pts))
 
 img = Image.new('RGB', (S, S))
@@ -72,7 +78,7 @@ img.paste(landc, (0, 0), mask)
 
 # the pin
 d = ImageDraw.Draw(img)
-px, py = to_px(92, merc(37))
+px, py = to_px(*proj(92, 40))
 hy, r = py - 560, 230
 d.ellipse([px - 110, py - 30, px + 110, py + 30], fill=(20, 40, 70))
 d.rounded_rectangle([px - 22, hy, px + 22, py], radius=22, fill=(30, 42, 72))

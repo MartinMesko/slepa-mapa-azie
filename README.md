@@ -28,7 +28,9 @@ Zdrojový kód je v `src/` (`app.src.html`, zoznam miest a otázok v `items.js`)
 node tools/build.cjs
 ```
 
-Vygeneruje `index.html` a `sw.js` pre GitHub Pages a do `dist/` jeden súbor na offline použitie. Ikony vytvorí `python3 tools/icons.py` (potrebuje Pillow). Pobrežie (`src/land.js`) vzniklo skriptom `tools/prep.cjs` z balíkov `world-atlas@2.0.2`, `topojson-client` a `polygon-clipping`.
+Vygeneruje `index.html` a `sw.js` pre GitHub Pages a do `dist/` jeden súbor na offline použitie. Ikony vytvorí `python3 tools/icons.py` (potrebuje Pillow).
+
+Mapa má rovnaký tvar ako slepá mapa na školskom pracovnom liste: Lambertovo azimutálne plochojednaké zobrazenie so stredom 102,8° v. d. a 36,5° s. š. Stred a výrez som určil porovnaním s fotkou listu (zhoda 92 %). Pobrežie (`src/land.js`) generuje `tools/prep.cjs` z balíkov `world-atlas@2.0.2`, `topojson-client` a `polygon-clipping`; nastavenie zobrazenia je na začiatku toho skriptu.
 
 ## Zdroje
 

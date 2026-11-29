@@ -54,7 +54,7 @@ const ITEMS = [
   // oceány, moria, zálivy, prielivy
   { id: 'ladovy', cat: 'voda', kind: 'oceán', n: 'Severný ľadový oceán', s: 'S. ľadový', lon: 124, lat: 80.2, z: 150, land: false,
     f: 'Najmenší a najchladnejší oceán. Áziu obmýva zo severu.' },
-  { id: 'tichy', cat: 'voda', kind: 'oceán', n: 'Tichý oceán', s: 'Tichý', lon: 160, lat: 25, z: 150, land: false, alt: ['pacifik'],
+  { id: 'tichy', cat: 'voda', kind: 'oceán', n: 'Tichý oceán', s: 'Tichý', lon: 148, lat: 20, z: 150, land: false, alt: ['pacifik'],
     f: 'Najväčší oceán na Zemi. Áziu obmýva z východu.' },
   { id: 'indicky', cat: 'voda', kind: 'oceán', n: 'Indický oceán', s: 'Indický', lon: 76, lat: -5, z: 150, land: false,
     f: 'Áziu obmýva z juhu. Je tretí najväčší na svete.' },
