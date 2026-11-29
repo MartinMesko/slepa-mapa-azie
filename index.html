@@ -884,7 +884,12 @@ $('#zin').onclick = () => { fly({ dist: cam.dist * 0.62 }, 320); };
 $('#zout').onclick = () => { fly({ dist: cam.dist * 1.6 }, 320); };
 $('#rotl').onclick = () => { fly({ az: cam.az + 0.5 }, 420); };
 $('#rotr').onclick = () => { fly({ az: cam.az - 0.5 }, 420); };
-$('#tilt').onclick = () => { const flat = cam.pol > 0.3; fly({ pol: flat ? 0.02 : TILT, az: flat ? 0 : cam.az }, 520); $('#tilt').textContent = flat ? '3D' : '2D'; };
+$('#tilt').onclick = () => {
+  // seen from straight above the map is taller on screen, so step back a little when showing all of it
+  const flat = cam.pol > 0.3, wide = cam.dist > fit * 0.9;
+  fly(flat ? { pol: 0.02, az: 0, dist: wide ? fit * 1.1 : cam.dist } : { pol: TILT, dist: wide ? fit : cam.dist }, 520);
+  $('#tilt').textContent = flat ? '3D' : '2D';
+};
 $('#home').onclick = () => { flyHome(700); $('#tilt').textContent = '2D'; };
 
 function pickAll(cx, cy, radius) {
