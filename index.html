@@ -72,9 +72,9 @@ input{-webkit-user-select:text;user-select:text}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
 #gl.grabbing{cursor:grabbing}
 #gl.pointing{cursor:pointer}
-#labels,#fx{position:fixed;inset:0;pointer-events:none}
+#labels,#fx,#lines{position:fixed;inset:0;pointer-events:none}
 #labels{overflow:hidden}
-#fx{width:100%;height:100%}
+#fx,#lines{width:100%;height:100%}
 
 .ui{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px;pointer-events:none;
   padding-top:calc(12px + env(safe-area-inset-top,0px));
@@ -169,7 +169,7 @@ input{-webkit-user-select:text;user-select:text}
 :is(button,input):focus-visible{outline:3px solid var(--sun-y);outline-offset:2px}
 
 /* map labels */
-.lbl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding:4px 8px 4px 7px;border-radius:99px;background:var(--panel);color:var(--ink);
+.lbl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding:3px 8px 3px 6px;border-radius:99px;background:var(--panel);color:var(--ink);
   font:800 12px/1 var(--font-b);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.2);will-change:transform;visibility:hidden}
 .lbl i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .lbl.sel{background:var(--btn);color:var(--btn-ink);font-size:13.5px;padding:5px 10px 5px 8px;z-index:3}
@@ -220,8 +220,10 @@ input{-webkit-user-select:text;user-select:text}
   .opts{gap:6px}
   .opt{padding:9px 10px;font-size:14px;line-height:1.2;min-height:46px}
   .list{max-height:min(24vh,180px)}
-  .lbl{font-size:11px;padding:3px 7px 3px 6px}
-  .lbl.sel,.lbl.target{font-size:12.5px}
+  .lbl{font-size:10.5px;padding:2px 5px 2px 4px;gap:3px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .lbl i{width:6px;height:6px}
+  .lbl.sel,.lbl.target{font-size:12px;padding:4px 8px}
+  #lblnote{left:max(10px,env(safe-area-inset-left,0px));font-size:11.5px}
 }
 @media (pointer:coarse){
   .opt kbd{display:none}
@@ -238,6 +240,8 @@ html.kb .top,html.kb .camrow{visibility:hidden}
   background:var(--btn);color:var(--btn-ink);padding:8px 14px;border-radius:99px;font-weight:700;font-size:13.5px;text-align:center;
   box-shadow:var(--shadow);transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#lblnote{position:fixed;left:max(16px,env(safe-area-inset-left,0px));z-index:5;pointer-events:none;white-space:nowrap;
+  background:var(--panel);color:var(--ink-2);padding:4px 9px;border-radius:99px;font-size:12px;font-weight:700;line-height:1.25;box-shadow:0 2px 8px rgba(22,34,61,.14)}
 #rotate{display:none}
 @media (orientation:landscape) and (max-height:480px) and (pointer:coarse){
   #rotate{position:fixed;inset:0;z-index:30;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;
@@ -251,6 +255,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 </head>
 <body>
 <canvas id="gl" tabindex="0" aria-label="3D mapa Ázie. Ťahaním ju posúvaš, kolieskom alebo dvoma prstami približuješ."></canvas>
+<canvas id="lines" aria-hidden="true"></canvas>
 <div id="labels" aria-hidden="true"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 
@@ -292,6 +297,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 </div>
 
 <div id="toast" role="status"></div>
+<div id="lblnote" hidden></div>
 <div id="rotate"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5"/><path d="M29 46h6"/><path d="M50 30a18 18 0 0 1-8 15"/><path d="M42 41l0 4.5 4.5 0"/></svg><div>Otoč mobil na výšku</div></div>
 <div id="nogl" hidden><div><h2 style="margin:0 0 8px;font-family:var(--font-d)">Mapu sa nepodarilo spustiť</h2><p style="margin:0">Tento prehliadač nezvládol 3D grafiku alebo sa nenačítala knižnica. Skús stránku obnoviť alebo ju otvoriť v inom prehliadači (Chrome, Safari, Firefox).</p></div></div>
 
@@ -305,28 +311,29 @@ const CATS = {
   voda:  { name: 'Oceány a moria', short: 'Moria',   css: 'var(--voda)',  pin: 0xffffff },
   bonus: { name: 'Bonus z poznámok', short: 'Bonus', css: 'var(--bonus)', pin: 0xe8498a }
 };
+// s = krátky názov na mape, rovnaký ako na pracovnom liste; n = celý názov v kartičke a kvízoch.
 // land: true = špendlík stojí na súši, false = pláva na vode. z = vzdialenosť kamery pri prelete.
 const ITEMS = [
   // polostrovy
   { id: 'mala-azia', cat: 'pol', kind: 'polostrov', n: 'Malá Ázia', lon: 34.5, lat: 39.2, z: 46, land: true,
     f: 'Polostrov medzi Čiernym a Stredozemným morom. Leží na ňom väčšina Turecka.' },
-  { id: 'sinaj', cat: 'pol', kind: 'polostrov', n: 'Sinajský polostrov', lon: 34.0, lat: 28.9, z: 34, land: true, alt: ['sinaj'],
+  { id: 'sinaj', cat: 'pol', kind: 'polostrov', n: 'Sinajský polostrov', s: 'Sinajský', lon: 34.0, lat: 28.9, z: 34, land: true, alt: ['sinaj'],
     f: 'Malý trojuholník medzi Afrikou a Áziou, hneď vedľa Suezského prieplavu.' },
-  { id: 'arabsky', cat: 'pol', kind: 'polostrov', n: 'Arabský polostrov', lon: 46, lat: 23, z: 70, land: true,
+  { id: 'arabsky', cat: 'pol', kind: 'polostrov', n: 'Arabský polostrov', s: 'Arabský', lon: 46, lat: 23, z: 70, land: true,
     f: 'Najväčší polostrov na Zemi. Väčšinu pokrýva púšť.' },
   { id: 'predna-india', cat: 'pol', kind: 'polostrov', n: 'Predná India', lon: 78, lat: 18.5, z: 70, land: true,
     f: 'Veľký trojuholník medzi Arabským morom a Bengálskym zálivom. Leží na ňom India.' },
   { id: 'zadna-india', cat: 'pol', kind: 'polostrov', n: 'Zadná India', lon: 102.5, lat: 16, z: 66, land: true,
     f: 'Polostrov medzi Bengálskym zálivom a Juhočínskym morom. Sú tu Thajsko či Vietnam.' },
-  { id: 'malajsky', cat: 'pol', kind: 'polostrov', n: 'Malajský polostrov', lon: 101.8, lat: 5.0, z: 44, land: true,
+  { id: 'malajsky', cat: 'pol', kind: 'polostrov', n: 'Malajský polostrov', s: 'Malajský', lon: 101.8, lat: 5.0, z: 44, land: true,
     f: 'Úzky dlhý výbežok Zadnej Indie, ktorý mieri na juh k Sumatre.' },
-  { id: 'korejsky', cat: 'pol', kind: 'polostrov', n: 'Kórejský polostrov', lon: 127.6, lat: 37.6, z: 42, land: true,
+  { id: 'korejsky', cat: 'pol', kind: 'polostrov', n: 'Kórejský polostrov', s: 'Kórejský', lon: 127.6, lat: 37.6, z: 42, land: true,
     f: 'Leží medzi Žltým a Japonským morom. Sú na ňom Severná a Južná Kórea.' },
   { id: 'kamcatka', cat: 'pol', kind: 'polostrov', n: 'Kamčatka', lon: 159.5, lat: 56, z: 60, land: true,
     f: 'Polostrov sopiek na východe Ruska, medzi Ochotským a Beringovým morom.' },
-  { id: 'cukotsky', cat: 'pol', kind: 'polostrov', n: 'Čukotský polostrov', lon: 185, lat: 66.1, z: 56, land: true, alt: ['cukotka'],
+  { id: 'cukotsky', cat: 'pol', kind: 'polostrov', n: 'Čukotský polostrov', s: 'Čukotský', lon: 185, lat: 66.1, z: 56, land: true, alt: ['cukotka'],
     f: 'Najvýchodnejší cíp Ázie. Cez Beringov prieliv je odtiaľ blízko do Ameriky.' },
-  { id: 'tajmyrsky', cat: 'pol', kind: 'polostrov', n: 'Tajmýrsky polostrov', lon: 100, lat: 75, z: 70, land: true, alt: ['tajmyr'],
+  { id: 'tajmyrsky', cat: 'pol', kind: 'polostrov', n: 'Tajmýrsky polostrov', s: 'Tajmýrsky', lon: 100, lat: 75, z: 70, land: true, alt: ['tajmyr'],
     f: 'Najsevernejší polostrov pevninskej Ázie. Na západe ho obmýva Karské more.' },
   // ostrovy
   { id: 'cyprus', cat: 'ost', kind: 'ostrov', n: 'Cyprus', lon: 33.2, lat: 35.0, z: 30, land: true,
@@ -345,59 +352,59 @@ const ITEMS = [
     f: 'Súostrovie s viac ako 7 000 ostrovmi medzi Juhočínskym morom a Tichým oceánom.' },
   { id: 'taiwan', cat: 'ost', kind: 'ostrov', n: 'Taiwan', lon: 121, lat: 23.7, z: 34, land: true, alt: ['tajvan'],
     f: 'Ostrov pri pobreží Číny, medzi Východočínskym a Juhočínskym morom.' },
-  { id: 'japonske-o', cat: 'ost', kind: 'súostrovie', n: 'Japonské ostrovy', lon: 138.2, lat: 36.2, z: 60, land: true, alt: ['japonsko'],
+  { id: 'japonske-o', cat: 'ost', kind: 'súostrovie', n: 'Japonské ostrovy', s: 'Japonské', lon: 138.2, lat: 36.2, z: 60, land: true, alt: ['japonsko'],
     f: 'Oblúk ostrovov pri východnom pobreží Ázie. Najväčší z nich je Honšú.' },
   { id: 'sachalin', cat: 'ost', kind: 'ostrov', n: 'Sachalin', lon: 142.8, lat: 50, z: 50, land: true,
     f: 'Dlhý úzky ruský ostrov severne od Japonska, pri Ochotskom mori.' },
-  { id: 'novosibirske', cat: 'ost', kind: 'súostrovie', n: 'Novosibírske ostrovy', lon: 141, lat: 75.4, z: 66, land: true,
+  { id: 'novosibirske', cat: 'ost', kind: 'súostrovie', n: 'Novosibírske ostrovy', s: 'Novosibírske', lon: 141, lat: 75.4, z: 66, land: true,
     f: 'Ľadové súostrovie v Severnom ľadovom oceáne, západne od Východosibírskeho mora.' },
   // oceány, moria, zálivy, prielivy
-  { id: 'ladovy', cat: 'voda', kind: 'oceán', n: 'Severný ľadový oceán', lon: 124, lat: 80.2, z: 150, land: false,
+  { id: 'ladovy', cat: 'voda', kind: 'oceán', n: 'Severný ľadový oceán', s: 'S. ľadový', lon: 124, lat: 80.2, z: 150, land: false,
     f: 'Najmenší a najchladnejší oceán. Áziu obmýva zo severu.' },
-  { id: 'tichy', cat: 'voda', kind: 'oceán', n: 'Tichý oceán', lon: 160, lat: 25, z: 150, land: false, alt: ['pacifik'],
+  { id: 'tichy', cat: 'voda', kind: 'oceán', n: 'Tichý oceán', s: 'Tichý', lon: 160, lat: 25, z: 150, land: false, alt: ['pacifik'],
     f: 'Najväčší oceán na Zemi. Áziu obmýva z východu.' },
-  { id: 'indicky', cat: 'voda', kind: 'oceán', n: 'Indický oceán', lon: 76, lat: -5, z: 150, land: false,
+  { id: 'indicky', cat: 'voda', kind: 'oceán', n: 'Indický oceán', s: 'Indický', lon: 76, lat: -5, z: 150, land: false,
     f: 'Áziu obmýva z juhu. Je tretí najväčší na svete.' },
-  { id: 'karske', cat: 'voda', kind: 'more', n: 'Karské more', lon: 72, lat: 75.6, z: 80, land: false,
+  { id: 'karske', cat: 'voda', kind: 'more', n: 'Karské more', s: 'Karské', lon: 72, lat: 75.6, z: 80, land: false,
     f: 'More Severného ľadového oceánu západne od Tajmýrskeho polostrova.' },
-  { id: 'vychodosibirske', cat: 'voda', kind: 'more', n: 'Východosibírske more', lon: 160, lat: 72.6, z: 80, land: false,
+  { id: 'vychodosibirske', cat: 'voda', kind: 'more', n: 'Východosibírske more', s: 'Vých. sibírske', lon: 160, lat: 72.6, z: 80, land: false,
     f: 'More na severovýchode Ázie, od Novosibírskych ostrovov smerom k Čukotke.' },
-  { id: 'beringovo', cat: 'voda', kind: 'more', n: 'Beringovo more', lon: 178, lat: 58, z: 80, land: false,
+  { id: 'beringovo', cat: 'voda', kind: 'more', n: 'Beringovo more', s: 'Beringovo m.', lon: 178, lat: 58, z: 80, land: false,
     f: 'Sever Tichého oceánu medzi Kamčatkou a Aljaškou.' },
-  { id: 'beringov-p', cat: 'voda', kind: 'prieliv', n: 'Beringov prieliv', lon: 191.2, lat: 65.8, z: 38, land: false,
+  { id: 'beringov-p', cat: 'voda', kind: 'prieliv', n: 'Beringov prieliv', s: 'Beringov p.', lon: 191.2, lat: 65.8, z: 38, land: false,
     f: 'Oddeľuje Áziu od Ameriky. V najužšom mieste má len asi 85 km.' },
-  { id: 'ochotske', cat: 'voda', kind: 'more', n: 'Ochotské more', lon: 149, lat: 55, z: 76, land: false,
+  { id: 'ochotske', cat: 'voda', kind: 'more', n: 'Ochotské more', s: 'Ochotské', lon: 149, lat: 55, z: 76, land: false,
     f: 'More medzi Kamčatkou, Sachalinom a pevninou.' },
-  { id: 'japonske-m', cat: 'voda', kind: 'more', n: 'Japonské more', lon: 135, lat: 40, z: 60, land: false,
+  { id: 'japonske-m', cat: 'voda', kind: 'more', n: 'Japonské more', s: 'Japonské m.', lon: 135, lat: 40, z: 60, land: false,
     f: 'More medzi Japonskými ostrovmi a pevninou Ázie.' },
-  { id: 'korejsky-p', cat: 'voda', kind: 'prieliv', n: 'Kórejský prieliv', lon: 129.4, lat: 34.3, z: 34, land: false,
+  { id: 'korejsky-p', cat: 'voda', kind: 'prieliv', n: 'Kórejský prieliv', s: 'Kórejský p.', lon: 129.4, lat: 34.3, z: 34, land: false,
     f: 'Úzka cesta medzi Kórejským polostrovom a Japonskom. Spája Japonské a Východočínske more.' },
-  { id: 'zlte', cat: 'voda', kind: 'more', n: 'Žlté more', lon: 123.3, lat: 36, z: 44, land: false,
+  { id: 'zlte', cat: 'voda', kind: 'more', n: 'Žlté more', s: 'Žlté', lon: 123.3, lat: 36, z: 44, land: false,
     f: 'More medzi Čínou a Kórejským polostrovom. Žltú farbu mu dáva bahno z riek.' },
-  { id: 'vychodocinske', cat: 'voda', kind: 'more', n: 'Východočínske more', lon: 125.5, lat: 29.5, z: 52, land: false,
+  { id: 'vychodocinske', cat: 'voda', kind: 'more', n: 'Východočínske more', s: 'Vých. čínske', lon: 125.5, lat: 29.5, z: 52, land: false,
     f: 'More medzi Čínou, Taiwanom a juhom Japonska.' },
-  { id: 'juhocinske', cat: 'voda', kind: 'more', n: 'Juhočínske more', lon: 114.5, lat: 13.5, z: 70, land: false,
+  { id: 'juhocinske', cat: 'voda', kind: 'more', n: 'Juhočínske more', s: 'Juh. čínske', lon: 114.5, lat: 13.5, z: 70, land: false,
     f: 'More medzi Zadnou Indiou, Borneom a Filipínami.' },
-  { id: 'bengalsky', cat: 'voda', kind: 'záliv', n: 'Bengálsky záliv', lon: 88.5, lat: 14.5, z: 70, land: false,
+  { id: 'bengalsky', cat: 'voda', kind: 'záliv', n: 'Bengálsky záliv', s: 'Bengálsky z.', lon: 88.5, lat: 14.5, z: 70, land: false,
     f: 'Najväčší záliv na svete. Leží medzi Prednou a Zadnou Indiou.' },
-  { id: 'arabske', cat: 'voda', kind: 'more', n: 'Arabské more', lon: 64, lat: 16, z: 74, land: false,
+  { id: 'arabske', cat: 'voda', kind: 'more', n: 'Arabské more', s: 'Arabské', lon: 64, lat: 16, z: 74, land: false,
     f: 'More medzi Arabským polostrovom a Prednou Indiou.' },
-  { id: 'perzsky', cat: 'voda', kind: 'záliv', n: 'Perzský záliv', lon: 51.6, lat: 27, z: 40, land: false,
+  { id: 'perzsky', cat: 'voda', kind: 'záliv', n: 'Perzský záliv', s: 'Perzský z.', lon: 51.6, lat: 27, z: 40, land: false,
     f: 'Úzky záliv medzi Arabským polostrovom a Iránom. Pod jeho dnom je veľa ropy.' },
-  { id: 'cervene', cat: 'voda', kind: 'more', n: 'Červené more', lon: 38, lat: 21, z: 56, land: false,
+  { id: 'cervene', cat: 'voda', kind: 'more', n: 'Červené more', s: 'Červené', lon: 38, lat: 21, z: 56, land: false,
     f: 'Dlhé úzke more medzi Afrikou a Arabským polostrovom.' },
-  { id: 'suez', cat: 'voda', kind: 'prieplav', n: 'Suezský prieplav', lon: 32.35, lat: 30.6, z: 28, land: true, alt: ['suez'],
+  { id: 'suez', cat: 'voda', kind: 'prieplav', n: 'Suezský prieplav', s: 'Suezský p.', lon: 32.35, lat: 30.6, z: 28, land: true, alt: ['suez'],
     f: 'Umelá vodná cesta, ktorá tvorí hranicu Ázie a Afriky. Spája Stredozemné a Červené more.' },
-  { id: 'stredozemne', cat: 'voda', kind: 'more', n: 'Stredozemné more', lon: 28.6, lat: 33.8, z: 44, land: false,
+  { id: 'stredozemne', cat: 'voda', kind: 'more', n: 'Stredozemné more', s: 'Stredozemné', lon: 28.6, lat: 33.8, z: 44, land: false,
     f: 'More medzi Európou, Afrikou a Áziou. Leží v ňom Cyprus.' },
-  { id: 'cierne', cat: 'voda', kind: 'more', n: 'Čierne more', lon: 35, lat: 43.3, z: 46, land: false,
+  { id: 'cierne', cat: 'voda', kind: 'more', n: 'Čierne more', s: 'Čierne', lon: 35, lat: 43.3, z: 46, land: false,
     f: 'More severne od Malej Ázie. So Stredozemným morom ho spájajú Bospor a Dardanely.' },
   // bonus z poznámok
-  { id: 'kaspicke', cat: 'bonus', kind: 'jazero', n: 'Kaspické more', lon: 51, lat: 41.5, z: 50, land: false,
+  { id: 'kaspicke', cat: 'bonus', kind: 'jazero', n: 'Kaspické more', s: 'Kaspické', lon: 51, lat: 41.5, z: 50, land: false,
     f: 'Volá sa more, ale je to najväčšie jazero na svete. Prechádza ním hranica Európy a Ázie.' },
   { id: 'ural', cat: 'bonus', kind: 'pohorie', n: 'Ural', lon: 59.3, lat: 58.5, z: 70, land: true,
     f: 'Pohorie, ktorým prechádza hranica medzi Európou a Áziou.' },
-  { id: 'bospor', cat: 'bonus', kind: 'úžiny', n: 'Bospor a Dardanely', lon: 28.0, lat: 40.7, z: 26, land: false,
+  { id: 'bospor', cat: 'bonus', kind: 'úžiny', n: 'Bospor a Dardanely', s: 'Bospor, Dardanely', lon: 28.0, lat: 40.7, z: 26, land: false,
     alt: ['bospor', 'dardanely', 'dardanely a bospor'],
     f: 'Dve úžiny medzi Čiernym a Stredozemným morom. Bospor je bližšie k Čiernemu moru.' },
   { id: 'male-sundy', cat: 'bonus', kind: 'súostrovie', n: 'Malé Sundy', lon: 119.9, lat: -8.6, z: 44, land: true,
@@ -424,6 +431,8 @@ const NOTES = [
   { id: 'n17', q: 'V ktorom storočí sa plavil Fernão de Magalhães?', a: 'V 16. storočí', o: ['V 13. storočí', 'V 14. storočí', 'V 15. storočí'] },
   { id: 'n18', q: 'Ktoré súostrovia patria k Ázii?', a: 'Japonské ostrovy, Filipíny, Malé a Veľké Sundy', o: ['Kanárske ostrovy a Madeira', 'Havaj a Galapágy', 'Britské ostrovy a Island'] }
 ];
+
+for (const it of ITEMS) if (!it.s) it.s = it.n;
 
 </script>
 <script>
@@ -671,9 +680,9 @@ const pins = ITEMS.map((it, i) => {
   g.visible = false; scene.add(g);
   const el = document.createElement('div'); el.className = 'lbl';
   el.style.setProperty('--c', CATS[it.cat].css);
-  el.innerHTML = '<i></i>' + esc(it.n);
+  el.innerHTML = '<i></i><span></span>';
   labelsEl.appendChild(el);
-  return { it, g, mat, baseY, el, cur: 0, want: false, state: 'cat', lbl: null, lblShown: null, click: false, hover: false,
+  return { it, g, mat, baseY, el, txt: el.lastChild, cur: 0, want: false, state: 'cat', lbl: null, lblKey: null, slot: null, hr: 6, click: false, hover: false,
     delay: 0, ph: i * 1.7, sx: 0, sy: 0, onScreen: false, w: 0, s: 1 };
 });
 const pinOf = id => pins.find(p => p.it.id === id);
@@ -723,7 +732,18 @@ function frameView() {
   const off = Math.round((cardH - topH) / 2 + vh * 0.028);
   camera.setViewOffset(vw, vh, 0, off, vw, vh);
   camera.updateProjectionMatrix();
+  measureUi();
   return { topH, cardH };
+}
+// where labels may go: below the top bar, above the card, clear of the camera buttons
+let uiTop = 0, uiBot = 600, camBox = null;
+function measureUi() {
+  const kbOpen = document.documentElement.classList.contains('kb');
+  uiTop = kbOpen ? 0 : $('.top').getBoundingClientRect().bottom;
+  uiBot = $('#card').getBoundingClientRect().top || vh;
+  const c = $('.cam').getBoundingClientRect();
+  camBox = c.width && !kbOpen ? { x0: c.left - 4, y0: c.top - 4, x1: c.right + 4, y1: c.bottom + 4 } : null;
+  lblDirty = true;
 }
 let pinK = 1;
 function resize() {
@@ -734,9 +754,10 @@ function resize() {
   const occ = Math.min(topH + cardH, vh * 0.6);
   const tv = Math.tan(camera.fov * D2R / 2), free = (vh - occ) / vh;
   fit = Math.max((camera.aspect < 0.8 ? 86 : W / 2 + 8) / (tv * camera.aspect), (H / 2 * Math.cos(TILT) * 1.17) / (tv * free));
-  pinK = clamp(Math.min(vw, vh) / 700, 0.72, 1);
+  pinK = clamp(Math.min(vw, vh) / 700, 0.62, 1);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   fx.width = Math.round(vw * dpr); fx.height = Math.round(vh * dpr); fxc.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lines.width = fx.width; lines.height = fx.height; linec.setTransform(dpr, 0, 0, dpr, 0, 0); lblDirty = true;
 }
 
 // pointer controls: drag = pan, wheel/pinch = zoom, right-drag / shift-drag / two-finger twist = rotate
@@ -866,6 +887,8 @@ function hoverAt(cx, cy) {
 
 /* ---------- confetti + sound ---------- */
 const fx = $('#fx'), fxc = fx.getContext('2d');
+const lines = $('#lines'), linec = lines.getContext('2d');
+let lblDirty = true;
 let parts = [];
 function burst(x, y, n = 26) {
   if (reduce) return;
@@ -938,6 +961,14 @@ function setMode(m) {
   $('#sets').hidden = m === 'notes';
   if (m === 'learn') { G.phase = 'ask'; flyHome(800); render(); }
   else { if (m === 'find' || m === 'notes') flyHome(800); startRound(); }
+  reframe();
+}
+// the card is a different height in each mode: re-centre the map in the space that is left
+function reframe() {
+  const oldFit = fit, isHome = c => Math.abs(c.dist - oldFit) < 0.5 && Math.abs(c.tx) < 0.5 && Math.abs(c.tz) < 0.5 && Math.abs(c.az) < 0.01 && Math.abs(c.pol - TILT) < 0.01;
+  const was = tween ? isHome(tween.to) : isHome(cam);
+  resize();
+  if (was && Math.abs(fit - oldFit) > 0.5) fly(home(), 450);
 }
 function startRound(items) {
   const src = items || (G.mode === 'notes' ? NOTES : pool());
@@ -1033,8 +1064,8 @@ function render() {
         <h2>${esc(s.n)}</h2><p class="fact">${esc(s.f)}</p>`;
     } else {
       h += `<p class="eyebrow">Prehliadka · ${ps.length} miest</p><h2>${touch ? 'Ťukni' : 'Klikni'} na špendlík na mape</h2>
-        <p class="fact">Každý špendlík je jedno miesto zo slepej mapy. Prejdi si ich a potom sa vyskúšaj v kvíze.</p>
-        <p class="hint">${touch ? 'Prstom mapu posúvaš, dvoma prstami ju približuješ a otáčaš.' : 'Ťahaním mapu posúvaš, kolieskom približuješ, pravým tlačidlom ju otáčaš.'}</p>`;
+        <p class="fact xs-hide">Každý špendlík je jedno miesto zo slepej mapy. Prejdi si ich a potom sa vyskúšaj v kvíze.</p>
+        <p class="hint">${touch ? 'Dvoma prstami mapu priblížiš a otočíš.' : 'Ťahaním mapu posúvaš, kolieskom približuješ, pravým tlačidlom ju otáčaš.'}</p>`;
     }
     if (G.listOpen) h += `<div class="list">${ps.map(x => `<button data-go="${x.id}" style="--c:${CATS[x.cat].css}" class="${s && s.id === x.id ? 'on' : ''}${(mastery[x.id] || 0) >= 2 ? ' done' : ''}">${esc(x.n)}</button>`).join('')}</div>`;
     h += `<div class="row">${s ? '<button class="btn" data-act="prev">Späť</button><button class="btn primary" data-act="next">Ďalšie<span class="xs-hide"> miesto</span></button>' : '<button class="btn primary" data-act="next">Spusti<span class="xs-hide"> prehliadku</span></button>'}
@@ -1074,6 +1105,7 @@ function render() {
   }
   card.innerHTML = h;
   syncScene();
+  measureUi();
 }
 card.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1207,9 +1239,9 @@ function frame(now) {
     if (!p.g.visible) { p.onScreen = false; continue; }
     p.g.scale.setScalar(s);
     p.g.position.y = p.baseY + (!p.it.land && !reduce ? Math.sin(t * 1.6 + p.ph) * 0.1 : 0);
-    const a = project(p.g.position.x, p.g.position.y + HEAD_Y * s, p.g.position.z), b = project(p.g.position.x, p.g.position.y, p.g.position.z);
+    const a = project(p.g.position.x, p.baseY + HEAD_Y * s, p.g.position.z), b = project(p.g.position.x, p.baseY, p.g.position.z);
     p.sx = a.x; p.sy = a.y; p.bx = b.x; p.by = b.y; p.onScreen = a.ok;
-    p.topY = project(p.g.position.x, p.g.position.y + (HEAD_Y + HEAD_R) * s, p.g.position.z).y;
+    p.hr = Math.max(3, a.y - project(p.g.position.x, p.baseY + (HEAD_Y + HEAD_R) * s, p.g.position.z).y);
   }
   rings.forEach((r, i) => {
     r.visible = !!ringPin && ringPin.cur > 0.3;
@@ -1228,22 +1260,218 @@ function frame(now) {
   placeLabels();
   drawFx(dt);
 }
+/* ---------- labels ----------
+   Every name must be visible. Step 1 puts names right next to their pins wherever there is room.
+   Step 2 moves the rest out into free space (above and below the map on a phone, sideways on a wide
+   screen) and joins each to its pin with a thin line, the way arrows do on the paper worksheet. */
 const PRIO = { sel: 0, target: 0, bad: 1, good: 2, plain: 3 };
-function placeLabels() {
-  const placed = [];
-  const order = pins.filter(p => p.lbl && p.onScreen && p.cur > 0.5).sort((a, b) => PRIO[a.lbl] - PRIO[b.lbl]);
-  const shown = new Set();
-  for (const p of order) {
-    if (p.lblShown !== p.lbl) { p.el.className = 'lbl ' + p.lbl; p.lblShown = p.lbl; p.w = 0; }
-    if (!p.w || frameNo % 90 === 0) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
-    const x = clamp(p.sx - p.w / 2, 4, Math.max(4, vw - p.w - 4)), y = p.topY - p.h - 5;
-    const r = { x: x - 2, y: y - 2, w: p.w + 4, h: p.h + 4 };
-    if (PRIO[p.lbl] >= 2 && placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) continue;
-    placed.push(r); shown.add(p);
-    p.el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
-    if (!p.vis) { p.el.style.visibility = 'visible'; p.vis = true; }
+const RINGS = 11;
+const mkSlot = (ring, deg) => { const a = deg * D2R, dx = Math.sin(a), dy = -Math.cos(a); return { ring, dx, dy, ax: Math.abs(dx), ay: Math.abs(dy) }; };
+const NEAR = [0, 90, 270, 180, 45, 315, 135, 225].map(d => mkSlot(0, d));
+const FAR = Array.from({ length: RINGS }, (_, r) => Array.from({ length: 12 }, (_, i) => mkSlot(r + 1, i * 30)));
+const FAN = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6];
+const DXS = [0, 8, -8, 16, -16, 26, -26, 38, -38, 52, -52, 68, -68, 88, -88, 112, -112];
+const hitRect = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+function segRect(x0, y0, x1, y1, r) {       // does the segment pass through the rectangle?
+  let t0 = 0, t1 = 1; const dx = x1 - x0, dy = y1 - y0;
+  for (const [pp, q] of [[-dx, x0 - r.x0], [dx, r.x1 - x0], [-dy, y0 - r.y0], [dy, r.y1 - y0]]) {
+    if (Math.abs(pp) < 1e-9) { if (q < 0) return false; continue; }
+    const t = q / pp;
+    if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
   }
-  for (const p of pins) if (p.vis && !shown.has(p)) { p.el.style.visibility = 'hidden'; p.vis = false; if (!p.lbl) p.lblShown = null; }
+  return t0 < t1;
+}
+function segSeg(a, b) {
+  const d = (x0, y0, x1, y1, x2, y2) => (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+  const d1 = d(b[0], b[1], b[2], b[3], a[0], a[1]), d2 = d(b[0], b[1], b[2], b[3], a[2], a[3]);
+  const d3 = d(a[0], a[1], a[2], a[3], b[0], b[1]), d4 = d(a[0], a[1], a[2], a[3], b[2], b[3]);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+const noteEl = $('#lblnote');
+let noteTxt = '', lastCam = '', lastSet = '', lastSolve = 0;
+function drawSegs(segs) {
+  if (!segs.length) return;
+  linec.lineCap = 'round';
+  for (const [w, c] of [[4, 'rgba(255,255,255,.85)'], [1.6, '#16223d']]) {
+    linec.lineWidth = w; linec.strokeStyle = c; linec.beginPath();
+    for (const g of segs) { linec.moveTo(g[0], g[1]); linec.lineTo(g[2], g[3]); }
+    linec.stroke();
+  }
+}
+function placeLabels() {
+  const compact = vw < 760, step = compact ? 15 : 20, portrait = vw < vh * 0.85;
+  const camSig = `${cam.tx.toFixed(2)},${cam.tz.toFixed(2)},${cam.dist.toFixed(2)},${cam.az.toFixed(3)},${cam.pol.toFixed(3)},${vw},${vh}`;
+  let setSig = hovered ? hovered.it.id : '', moving = false;
+  for (const p of pins) {
+    setSig += p.onScreen && p.cur > 0.5 ? (p.lbl ? p.lbl[0] : '.') : '-';
+    if (Math.abs((p.want ? 1 : 0) - p.cur) > 0.02) moving = true;
+  }
+  const nowT = performance.now(), camSame = camSig === lastCam, setSame = setSig === lastSet && !moving;
+  if (camSame && setSame && !lblDirty) return;
+  lastCam = camSig;
+  if (!camSame && setSame && nowT - lastSolve < 110) {
+    // the map is moving: let every name ride along with its pin, and sort out collisions a few times a second
+    linec.clearRect(0, 0, vw, vh);
+    const segs = [];
+    for (const p of pins) {
+      if (!p.vis || !p.rel) continue;
+      if (!p.onScreen) { p.el.style.visibility = 'hidden'; p.vis = false; continue; }
+      p.el.style.transform = `translate(${Math.round(p.sx + p.rel[0])}px,${Math.round(p.sy + p.rel[1])}px)`;
+      const g = p.rel[2]; if (g) segs.push([p.sx + g[0], p.sy + g[1], p.sx + g[2], p.sy + g[3]]);
+    }
+    drawSegs(segs);
+    lblDirty = true;
+    return;
+  }
+  lastSet = setSig; lastSolve = nowT; lblDirty = false;
+
+  // only pins that are really in view between the top bar and the card get a name
+  const B = { l: 3, r: vw - 3, t: uiTop + 3, b: uiBot - 3 }, mid = project(0, 0, 0);
+  const act = pins.filter(p => p.lbl && p.onScreen && p.cur > 0.5 && (PRIO[p.lbl] < 2 || (p.sy > B.t - 6 && p.sy < B.b + 6 && p.sx > -4 && p.sx < vw + 4)));
+  for (const p of act) if (p.lblKey !== p.lbl) {
+    p.el.className = 'lbl ' + p.lbl; p.txt.textContent = p.lbl === 'plain' ? p.it.s : p.it.n;
+    p.lblKey = p.lbl; p.w = 0;
+  }
+  for (const p of act) if (!p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
+
+  // pin heads are obstacles too: a name must never hide another place
+  const obs = [];
+  for (const p of pins) if (p.onScreen && p.cur > 0.5) { const r = Math.max(3.5, p.hr * (compact ? 0.7 : 0.85)); obs.push({ p, x0: p.sx - r, y0: p.sy - r, x1: p.sx + r, y1: p.sy + r }); }
+  const fixed = [];
+  if (camBox) fixed.push(camBox);
+  if (!noteEl.hidden) { const r = noteEl.getBoundingClientRect(); fixed.push({ x0: r.left - 4, y0: r.top - 4, x1: r.right + 4, y1: r.bottom + 4 }); }
+  const R2 = (compact ? 46 : 64) ** 2;
+  for (const p of act) { p.crowd = 0; for (const q of act) if (q !== p && (q.sx - p.sx) ** 2 + (q.sy - p.sy) ** 2 < R2) p.crowd++; }
+
+  const placed = [], shown = new Set(), segs = [];
+  const rectAt = (p, sl) => {
+    const hw = p.w / 2 + 2, hh = p.h / 2 + 2;
+    const d = p.hr + 3 + sl.ring * step, t = Math.min(sl.ax > 1e-6 ? hw / sl.ax : 1e9, sl.ay > 1e-6 ? hh / sl.ay : 1e9);
+    const cx = p.sx + sl.dx * (d + t), cy = p.sy + sl.dy * (d + t), r = { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh, d, sl, p };
+    if (r.x0 < B.l || r.x1 > B.r || r.y0 < B.t || r.y1 > B.b) return null;
+    for (const q of placed) if (hitRect(r, q)) return null;
+    for (const o of obs) if (o.p !== p && hitRect(r, o)) return null;
+    for (const o of fixed) if (hitRect(r, o)) return null;
+    return r;
+  };
+  const commit = (p, r) => {
+    p.slot = r.sl; placed.push(r); shown.add(p);
+    if (r.seg) segs.push(r.seg);
+    p.rel = [r.x0 + 2 - p.sx, r.y0 + 2 - p.sy, r.seg ? [r.seg[0] - p.sx, r.seg[1] - p.sy, r.seg[2] - p.sx, r.seg[3] - p.sy] : null];
+    p.el.style.transform = `translate(${Math.round(r.x0 + 2)}px,${Math.round(r.y0 + 2)}px)`;
+    if (!p.vis) { p.el.style.visibility = 'visible'; p.vis = true; }
+  };
+
+  // step 1: right next to the pin (the least crowded pins go first, they are the easy ones)
+  const rest = [];
+  act.sort((a, b) => PRIO[a.lbl] - PRIO[b.lbl] || a.crowd - b.crowd);
+  for (const p of act) {
+    let r = p.slot && p.slot.ring === 0 ? rectAt(p, p.slot) : null;
+    if (!r) for (const sl of NEAR) { r = rectAt(p, sl); if (r) break; }
+    if (r) commit(p, r); else rest.push(p);
+  }
+
+  // step 2: the rest move out into free space and get a line back to their pin
+  const lineCost = (p, g) => {
+    let c = 0;
+    for (const q of placed) if (segRect(g[0], g[1], g[2], g[3], q)) c += 40;
+    for (const o of obs) if (o.p !== p && segRect(g[0], g[1], g[2], g[3], o)) c += 10;
+    for (const o of segs) if (segSeg(g, o)) c += 20;
+    return c;
+  };
+  const forced = p => {              // the selected / answered place always shows its name
+    const hw = p.w / 2 + 2, hh = p.h / 2 + 2;
+    const x0 = clamp(p.sx - hw, B.l, Math.max(B.l, B.r - 2 * hw)), y0 = clamp(p.sy - p.hr - 5 - 2 * hh, B.t, Math.max(B.t, B.b - 2 * hh));
+    return { x0, y0, x1: x0 + 2 * hw, y1: y0 + 2 * hh, d: 0, sl: NEAR[0], p };
+  };
+  const fanSearch = (p, pref) => {
+    let best = null, bestScore = 1e9;
+    for (let ring = 0; ring < RINGS; ring++) {
+      if ((ring + 1) * 10 >= bestScore) break;
+      for (const f of FAN) {
+        const sl = FAR[ring][(pref + f + 24) % 12];
+        let score = (ring + 1) * 10 + Math.abs(f) * 4 - (sl === p.slot ? 7 : 0);
+        if (score >= bestScore) continue;
+        const r = rectAt(p, sl);
+        if (!r) continue;
+        r.seg = [p.sx + sl.dx * p.hr * 0.9, p.sy + sl.dy * p.hr * 0.9, p.sx + sl.dx * (r.d + 2), p.sy + sl.dy * (r.d + 2)];
+        score += lineCost(p, r.seg);
+        if (score < bestScore) { bestScore = score; best = r; }
+      }
+    }
+    return best;
+  };
+  const scanSearch = p => {             // anywhere that is still free, as close to the pin as possible
+    const hw = p.w / 2 + 2, hh = p.h / 2 + 2;
+    let best = null, bestScore = 1e9;
+    for (let cy = B.t + hh; cy <= B.b - hh; cy += 6) for (let cx = B.l + hw; cx <= B.r - hw; cx += 8) {
+      const ax = clamp(p.sx, cx - hw + 5, cx + hw - 5), ay = clamp(p.sy, cy - hh + 2, cy + hh - 2), dist = Math.hypot(ax - p.sx, ay - p.sy);
+      if (dist >= bestScore || dist < p.hr + 3) continue;
+      const r = { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh, p };
+      let bad = false;
+      for (const q of placed) if (hitRect(r, q)) { bad = true; break; }
+      if (!bad) for (const o of obs) if (o.p !== p && hitRect(r, o)) { bad = true; break; }
+      if (!bad) for (const o of fixed) if (hitRect(r, o)) { bad = true; break; }
+      if (bad) continue;
+      const g = [p.sx + (ax - p.sx) / dist * p.hr * 0.9, p.sy + (ay - p.sy) / dist * p.hr * 0.9, ax, ay], score = dist + lineCost(p, g) * 0.5;
+      if (score < bestScore) { bestScore = score; r.seg = g; r.sl = { ring: 1, free: true, ox: Math.round(cx - p.sx), oy: Math.round(cy - p.sy) }; best = r; }
+    }
+    return best;
+  };
+  if (portrait) {
+    // phone: straight up for the northern half, straight down for the southern half, so the lines run side by side
+    rest.sort((a, b) => PRIO[a.lbl] - PRIO[b.lbl] || Math.min(a.sy - B.t, B.b - a.sy) - Math.min(b.sy - B.t, B.b - b.sy));
+    for (const p of rest) {
+      const hw = p.w / 2 + 2, hh = p.h / 2 + 2, old = p.slot && p.slot.free ? p.slot : null;
+      let best = null, bestScore = 1e9;
+      for (const up of p.sy < mid.y ? [true, false] : [false, true]) {
+        const room = (up ? p.sy - B.t : B.b - p.sy) - hh, flip = up === (p.sy < mid.y) ? 0 : 60;
+        for (let dy = p.hr + 5 + hh; dy <= room; dy += 6) {
+          if (dy + flip >= bestScore) break;
+          for (const dx of DXS) {
+            const oy = up ? -dy : dy;
+            let score = dy + flip + Math.abs(dx) * 1.3 - (old && old.ox === dx && old.oy === oy ? 9 : 0);
+            if (score >= bestScore) continue;
+            const cx = p.sx + dx, cy = p.sy + oy, r = { x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh, p };
+            if (r.x0 < B.l || r.x1 > B.r || r.y0 < B.t || r.y1 > B.b) continue;
+            let bad = false;
+            for (const q of placed) if (hitRect(r, q)) { bad = true; break; }
+            if (!bad) for (const o of obs) if (o.p !== p && hitRect(r, o)) { bad = true; break; }
+            if (!bad) for (const o of fixed) if (hitRect(r, o)) { bad = true; break; }
+            if (bad) continue;
+            const ax = clamp(p.sx, r.x0 + 6, r.x1 - 6), ay = up ? r.y1 - 2 : r.y0 + 2;
+            const n = Math.hypot(ax - p.sx, ay - p.sy) || 1, g = [p.sx + (ax - p.sx) / n * p.hr * 0.9, p.sy + (ay - p.sy) / n * p.hr * 0.9, ax, ay];
+            score += lineCost(p, g);
+            if (score < bestScore) { bestScore = score; r.seg = g; r.sl = { ring: 1, free: true, ox: dx, oy }; best = r; }
+          }
+        }
+      }
+      if (!best) best = fanSearch(p, p.sy < mid.y ? 0 : 6) || scanSearch(p);
+      if (!best && PRIO[p.lbl] < 2) best = forced(p);
+      if (best) commit(p, best); else p.slot = null;
+    }
+  } else {
+    // wide screen: fan out, starting on the side that points away from the middle of the map
+    const far2 = p => (p.sx - mid.x) ** 2 + (p.sy - mid.y) ** 2;
+    rest.sort((a, b) => PRIO[a.lbl] - PRIO[b.lbl] || far2(b) - far2(a));
+    for (const p of rest) {
+      let best = fanSearch(p, Math.round(((Math.atan2(p.sx - mid.x, -(p.sy - mid.y)) / D2R + 360) % 360) / 30) % 12);
+      if (!best) best = scanSearch(p);
+      if (!best && PRIO[p.lbl] < 2) best = forced(p);
+      if (best) commit(p, best); else p.slot = null;
+    }
+  }
+  for (const p of pins) if (p.vis && !shown.has(p)) { p.el.style.visibility = 'hidden'; p.vis = false; if (!p.lbl) { p.lblKey = null; p.slot = null; } }
+
+  linec.clearRect(0, 0, vw, vh);
+  drawSegs(segs);
+  // tell the learner when some names still do not fit
+  const want = act.length, txt = G.mode === 'learn' && G.namesOn && shown.size < want ? `Vidno ${shown.size} z ${want} názvov, priblíž mapu` : '';
+  if (txt !== noteTxt) {
+    noteTxt = txt; noteEl.textContent = txt; noteEl.hidden = !txt;
+    if (txt) noteEl.style.top = Math.round(uiBot - 8 - noteEl.offsetHeight) + 'px';
+    lblDirty = true;
+  }
 }
 
 /* ---------- boot ---------- */
@@ -1260,7 +1488,7 @@ if (window.visualViewport) {
 drawSets(); drawSound(); meter(); applyTheme(); render();
 resize();
 new ResizeObserver(resize).observe(canvas);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { pins.forEach(p => p.w = 0); resize(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { pins.forEach(p => { p.w = 0; p.lblKey = null; }); resize(); });
 Object.assign(cam, home());
 if (!reduce) {
   Object.assign(cam, { pol: 0.05, dist: fit * 1.2, az: -0.5 });
