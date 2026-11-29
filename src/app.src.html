@@ -1,0 +1,1128 @@
+<title>Slepá mapa Ázie</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;700;800&display=swap">
+<style>
+/* Layout: the 3D map table fills the screen; modes float at the top, the question card sits bottom-centre, camera buttons on the right edge. */
+:root{
+  --sky-1:#e6f3fb; --sky-2:#f3eefb;
+  --ink:#16223d; --ink-2:#56627e;
+  --panel:#ffffff; --panel-2:#edf2f9; --line:#d3dcea;
+  --btn:#16223d; --btn-ink:#ffffff;
+  --sun-y:#ffc93c; --on-sun:#3a2a00;
+  --good:#12935a; --on-good:#ffffff; --good-bg:#def4e8;
+  --bad:#d4324e; --on-bad:#ffffff; --bad-bg:#fde3e8;
+  --pol:#e07a0c; --ost:#7a48e6; --voda:#1489c2; --bonus:#d93b7d;
+  --sea-deep:#2f80c6; --sea-shallow:#86d3e8; --sea-foam:#ffffff; --board:#1c4c82;
+  --sun:1; --statusband:#16223d;
+  --shadow:0 10px 30px rgba(22,34,61,.18);
+  --font-d:'Fredoka','Trebuchet MS',system-ui,sans-serif;
+  --font-b:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --sky-1:#0b1226; --sky-2:#181a37;
+  --ink:#eef2fb; --ink-2:#a9b4cf;
+  --panel:#1a2341; --panel-2:#253154; --line:#37456f;
+  --btn:#eef2fb; --btn-ink:#0b1226;
+  --sun-y:#ffd257; --on-sun:#3a2a00;
+  --good:#49d492; --on-good:#052819; --good-bg:#123a2b;
+  --bad:#ff7790; --on-bad:#3d0612; --bad-bg:#47202b;
+  --pol:#ffa648; --ost:#b193ff; --voda:#5cc4f0; --bonus:#ff7fb1;
+  --sea-deep:#15406f; --sea-shallow:#2c7ba0; --sea-foam:#bfe6f5; --board:#0c2444;
+  --sun:.8; --statusband:#0b1226;
+  --shadow:0 10px 30px rgba(0,0,0,.5);
+  color-scheme:dark } }
+:root[data-theme="dark"]{
+  --sky-1:#0b1226; --sky-2:#181a37;
+  --ink:#eef2fb; --ink-2:#a9b4cf;
+  --panel:#1a2341; --panel-2:#253154; --line:#37456f;
+  --btn:#eef2fb; --btn-ink:#0b1226;
+  --sun-y:#ffd257; --on-sun:#3a2a00;
+  --good:#49d492; --on-good:#052819; --good-bg:#123a2b;
+  --bad:#ff7790; --on-bad:#3d0612; --bad-bg:#47202b;
+  --pol:#ffa648; --ost:#b193ff; --voda:#5cc4f0; --bonus:#ff7fb1;
+  --sea-deep:#15406f; --sea-shallow:#2c7ba0; --sea-foam:#bfe6f5; --board:#0c2444;
+  --sun:.8; --statusband:#0b1226;
+  --shadow:0 10px 30px rgba(0,0,0,.5);
+  color-scheme:dark }
+
+html,body{height:100%}
+body{margin:0;background:var(--sky-1) linear-gradient(165deg,var(--sky-1),var(--sky-2)) fixed;color:var(--ink);
+  font-family:var(--font-b);font-weight:600;font-size:15px;line-height:1.4;overflow:hidden;overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+button{touch-action:manipulation}
+input{-webkit-user-select:text;user-select:text}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#gl.grabbing{cursor:grabbing}
+#gl.pointing{cursor:pointer}
+#labels,#fx{position:fixed;inset:0;pointer-events:none}
+#labels{overflow:hidden}
+#fx{width:100%;height:100%}
+
+.ui{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:10px;pointer-events:none;
+  padding-top:calc(12px + env(safe-area-inset-top,0px));
+  padding-bottom:calc(12px + env(safe-area-inset-bottom,0px) + var(--kb,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ui > *{pointer-events:auto}
+.ui,#toast{touch-action:manipulation}
+
+/* top: brand, modes, sets */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:10px 16px;min-width:0}
+.brand{display:flex;flex-direction:column;gap:6px;min-width:0}
+.brand h1{margin:0;font:600 22px/1.1 var(--font-d);letter-spacing:.01em;text-wrap:balance}
+.meter{white-space:nowrap;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.meter .track{width:96px;height:8px;border-radius:99px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.meter .track i{display:block;height:100%;width:0;background:var(--sun-y);border-radius:99px;transition:width .5s}
+.mid{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.tabs{display:flex;gap:2px;padding:4px;border-radius:16px;background:var(--panel);box-shadow:var(--shadow);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar,.sets::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:12px;font:500 15px/1.1 var(--font-d);white-space:nowrap;cursor:pointer;color:var(--ink-2)}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{background:var(--btn);color:var(--btn-ink)}
+.sets{display:flex;gap:6px;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:2px}
+.sets[hidden]{display:none}
+.set{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:99px;padding:6px 12px 6px 9px;background:var(--panel);
+  box-shadow:0 2px 8px rgba(22,34,61,.12);font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;color:var(--ink-2)}
+.set i{width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--c)}
+.set[aria-pressed="true"]{color:var(--ink)}
+.set[aria-pressed="true"] i{background:var(--c)}
+.set small{font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tools{display:flex;justify-content:flex-end;gap:8px}
+.chipbtn{border:0;border-radius:99px;padding:7px 12px;background:var(--panel);box-shadow:0 2px 8px rgba(22,34,61,.12);font-size:13px;font-weight:700;cursor:pointer;color:var(--ink-2);white-space:nowrap}
+.chipbtn:hover{color:var(--ink)}
+.chipbtn.icon{display:inline-flex;align-items:center;gap:6px}
+.chipbtn svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chipbtn svg path:first-child{fill:currentColor}
+.chipbtn .mute{display:none}
+.chipbtn[aria-pressed="false"] .mute{display:inline}
+.chipbtn[aria-pressed="false"] .wave{display:none}
+
+/* right edge: camera buttons */
+.camrow{display:flex;justify-content:flex-end;flex:1;align-items:center;pointer-events:none;min-height:0}
+.cam{display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+.cam button{width:40px;height:40px;border:0;border-radius:12px;background:var(--panel);box-shadow:0 2px 8px rgba(22,34,61,.14);
+  font:600 18px/1 var(--font-d);cursor:pointer;display:grid;place-items:center;color:var(--ink)}
+.cam button:hover{background:var(--panel-2)}
+.cam button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cam button.txt{font-size:13px}
+
+/* bottom: the card */
+.card{align-self:center;width:min(600px,100%);background:var(--panel);border-radius:20px;box-shadow:var(--shadow);padding:16px 18px 16px;
+  display:flex;flex-direction:column;gap:10px;min-width:0}
+.eyebrow{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.kind{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;border-radius:99px;background:var(--panel-2);color:var(--ink);font-size:12px;font-weight:800;letter-spacing:.02em;text-transform:none}
+.kind::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.stars{letter-spacing:1px;color:var(--line);font-size:14px;margin-left:auto}
+.stars b{color:var(--sun-y);font-weight:400}
+.card h2{margin:0;font:600 25px/1.15 var(--font-d);text-wrap:balance;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.card h2.q{font-size:19px;font-weight:500}
+.card p{margin:0}
+.fact{color:var(--ink-2);max-width:62ch}
+.hint{font-size:12.5px;color:var(--ink-2)}
+.fb{min-height:1.4em;font-weight:700}
+.fb.good{color:var(--good)}.fb.bad{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:0;border-radius:12px;padding:10px 16px;background:var(--panel-2);font:500 15px/1.1 var(--font-d);cursor:pointer;color:var(--ink)}
+.btn:hover{box-shadow:inset 0 0 0 2px var(--line)}
+.btn.primary{background:var(--btn);color:var(--btn-ink)}
+.btn.primary:hover{box-shadow:0 0 0 3px var(--sun-y)}
+.btn.push{margin-left:auto}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts.long{grid-template-columns:1fr}
+.opt{display:flex;align-items:center;gap:10px;text-align:left;border:0;border-radius:12px;padding:10px 12px;background:var(--panel-2);cursor:pointer;font-weight:700;min-width:0;color:var(--ink)}
+.opt kbd{flex:none;width:22px;height:22px;border-radius:7px;background:var(--panel);display:grid;place-items:center;font:600 12px/1 var(--font-d);color:var(--ink-2)}
+.opt:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--line)}
+.opt:disabled{cursor:default}
+.opt.good{background:var(--good-bg);box-shadow:inset 0 0 0 2px var(--good)}
+.opt.bad{background:var(--bad-bg);box-shadow:inset 0 0 0 2px var(--bad)}
+.typeform{display:flex;gap:8px}
+.typeform input{flex:1;min-width:0;border:2px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--panel);font-size:16px;font-weight:700}
+.typeform input:focus{outline:none;border-color:var(--btn)}
+.typeform input.good{border-color:var(--good);background:var(--good-bg)}
+.typeform input.bad{border-color:var(--bad);background:var(--bad-bg)}
+.bar{height:6px;border-radius:99px;background:var(--panel-2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sun-y);border-radius:99px;transition:width .4s}
+.list{display:flex;flex-wrap:wrap;gap:6px;max-height:min(30vh,220px);overflow-y:auto;padding:2px}
+.list button{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:5px 10px 5px 8px;background:var(--panel-2);font-size:12.5px;font-weight:700;cursor:pointer;color:var(--ink)}
+.list button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.list button.on{background:var(--btn);color:var(--btn-ink)}
+.list button.done::after{content:"★";color:var(--sun-y);font-size:12px}
+.bigstars{font-size:34px;line-height:1;letter-spacing:4px;color:var(--line)}
+.bigstars b{color:var(--sun-y);font-weight:400}
+:is(button,input):focus-visible{outline:3px solid var(--sun-y);outline-offset:2px}
+
+/* map labels */
+.lbl{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding:4px 8px 4px 7px;border-radius:99px;background:var(--panel);color:var(--ink);
+  font:800 12px/1 var(--font-b);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.2);will-change:transform;visibility:hidden}
+.lbl i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.lbl.sel{background:var(--btn);color:var(--btn-ink);font-size:13.5px;padding:5px 10px 5px 8px;z-index:3}
+.lbl.good{background:var(--good);color:var(--on-good);z-index:2}
+.lbl.bad{background:var(--bad);color:var(--on-bad);z-index:4}
+.lbl.target{background:var(--sun-y);color:var(--on-sun);font-size:13.5px;z-index:3}
+.lbl.good i,.lbl.bad i,.lbl.target i{display:none}
+
+#nogl{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:var(--sky-1);z-index:20}
+#nogl div{max-width:40ch;background:var(--panel);padding:24px;border-radius:20px;box-shadow:var(--shadow)}
+
+@media (max-width:820px){
+  .top{grid-template-columns:1fr auto}
+  .mid{grid-column:1 / -1;grid-row:2;align-items:stretch}
+  .tabs{justify-content:flex-start}
+  .brand h1{font-size:19px}
+  .meter .track{width:70px}
+  .card{padding:14px 14px 14px;border-radius:18px}
+  .card h2{font-size:21px}.card h2.q{font-size:17px}
+  .cam button{width:36px;height:36px}
+}
+/* phones (iPhone 13 mini = 375 × 812) */
+.xs-show{display:none}
+@media (max-width:520px){
+  .ui{gap:8px;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:calc(8px + env(safe-area-inset-bottom,0px) + var(--kb,0px));
+    padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  .top{gap:8px}
+  .brand{flex-direction:row;align-items:center;gap:10px}
+  .brand h1{font-size:18px;white-space:nowrap}
+  .meter{gap:6px;font-size:12px}
+  .meter .track{width:44px;height:7px}
+  .xs-hide{display:none}
+  .xs-show{display:inline}
+  .chipbtn.icon{width:34px;height:34px;padding:0;display:grid;place-items:center}
+  .tabs{justify-content:space-between;border-radius:14px;padding:3px}
+  .tabs button{flex:1 1 auto;padding:9px 4px;font-size:13.5px;border-radius:11px}
+  .sets{justify-content:space-between;overflow:visible;flex-wrap:wrap;gap:5px;padding:0}
+  .set{padding:5px 9px 5px 7px;gap:5px;font-size:12.5px}
+  .set i{width:10px;height:10px}
+  .set small{display:none}
+  .camrow{align-items:flex-end}
+  .cam{flex-direction:row;gap:6px}
+  .cam button{width:38px;height:38px;border-radius:11px}
+  .card{padding:12px 12px 12px;border-radius:18px;gap:8px}
+  .card h2{font-size:20px}.card h2.q{font-size:16.5px}
+  .fact{font-size:14px;line-height:1.38}
+  .btn{padding:10px 12px;font-size:14.5px}
+  .opts{gap:6px}
+  .opt{padding:9px 10px;font-size:14px;line-height:1.2;min-height:46px}
+  .list{max-height:min(24vh,180px)}
+  .lbl{font-size:11px;padding:3px 7px 3px 6px}
+  .lbl.sel,.lbl.target{font-size:12.5px}
+}
+@media (pointer:coarse){
+  .opt kbd{display:none}
+  .cam .zoom{display:none}
+  .cam .opt-wide{display:none}
+}
+@media (max-height:560px){
+  .fact{display:none}
+  .cam .opt-wide{display:none}
+}
+html.kb .top,html.kb .camrow{visibility:hidden}
+
+#toast{position:fixed;left:50%;top:0;transform:translate(-50%,-8px);opacity:0;pointer-events:none;z-index:6;max-width:calc(100% - 32px);
+  background:var(--btn);color:var(--btn-ink);padding:8px 14px;border-radius:99px;font-weight:700;font-size:13.5px;text-align:center;
+  box-shadow:var(--shadow);transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#rotate{display:none}
+@media (orientation:landscape) and (max-height:480px) and (pointer:coarse){
+  #rotate{position:fixed;inset:0;z-index:30;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;
+    background:var(--sky-1);color:var(--ink);font:600 20px/1.2 var(--font-d)}
+  #rotate svg{width:64px;height:64px;stroke:var(--ink);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--statusband)}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+
+<canvas id="gl" tabindex="0" aria-label="3D mapa Ázie. Ťahaním ju posúvaš, kolieskom alebo dvoma prstami približuješ."></canvas>
+<div id="labels" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<div class="ui">
+  <header class="top">
+    <div class="brand">
+      <h1>Slepá mapa Ázie</h1>
+      <div class="meter" title="Miesto je zvládnuté, keď ho dvakrát uhádneš na prvý pokus">
+        <span class="track"><i id="meterBar"></i></span><span><span class="xs-hide">Zvládnuté </span><span id="meterTxt">0 / 45</span></span>
+      </div>
+    </div>
+    <div class="mid">
+      <div class="tabs" role="tablist" aria-label="Režim" id="tabs">
+        <button role="tab" id="tab-learn" data-mode="learn" aria-selected="true">Prehliadka</button>
+        <button role="tab" id="tab-find" data-mode="find" aria-selected="false">Nájdi<span class="xs-hide"> na mape</span></button>
+        <button role="tab" id="tab-name" data-mode="name" aria-selected="false">Čo je to?</button>
+        <button role="tab" id="tab-type" data-mode="type" aria-selected="false">Napíš to</button>
+        <button role="tab" id="tab-notes" data-mode="notes" aria-selected="false">Poznámky</button>
+      </div>
+      <div class="sets" id="sets" aria-label="Čo chceš precvičovať"></div>
+    </div>
+    <div class="tools">
+      <button class="chipbtn icon" id="soundBtn" aria-pressed="true" aria-label="Zvuk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span class="xs-hide" id="soundTxt">Zvuk: zap.</span></button>
+    </div>
+  </header>
+
+  <div class="camrow">
+    <div class="cam" aria-label="Ovládanie mapy">
+      <button id="zin" class="zoom" aria-label="Priblížiť">+</button>
+      <button id="zout" class="zoom" aria-label="Oddialiť">−</button>
+      <button id="rotl" class="opt-wide" aria-label="Otočiť doľava"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button>
+      <button id="rotr" class="opt-wide" aria-label="Otočiť doprava"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+      <button id="tilt" class="txt" aria-label="Prepnúť pohľad zhora a šikmý pohľad">2D</button>
+      <button id="home" aria-label="Celá mapa"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg></button>
+    </div>
+  </div>
+
+  <section class="card" id="card" aria-live="polite"></section>
+</div>
+
+<div id="toast" role="status"></div>
+<div id="rotate"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5"/><path d="M29 46h6"/><path d="M50 30a18 18 0 0 1-8 15"/><path d="M42 41l0 4.5 4.5 0"/></svg><div>Otoč mobil na výšku</div></div>
+<div id="nogl" hidden><div><h2 style="margin:0 0 8px;font-family:var(--font-d)">Mapu sa nepodarilo spustiť</h2><p style="margin:0">Tento prehliadač nezvládol 3D grafiku alebo sa nenačítala knižnica. Skús stránku obnoviť alebo ju otvoriť v inom prehliadači (Chrome, Safari, Firefox).</p></div></div>
+
+<!--__THREE__-->
+<script>
+/*__DATA__*/
+</script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touch = matchMedia('(pointer: coarse)').matches;
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const canvas = $('#gl');
+let renderer = null;
+try { if (window.THREE) renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { renderer = null; }
+if (!renderer) { $('#nogl').hidden = false; return; }
+
+/* ---------- saved progress (this browser only) ---------- */
+const KEY = 'slepa-mapa-azie-v1';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+const mastery = saved.m || {};
+let soundOn = saved.s !== false;
+const decks = new Set((saved.d || []).filter(d => CATS[d]));
+if (!decks.size) ['pol', 'ost', 'voda'].forEach(d => decks.add(d));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ m: mastery, s: soundOn, d: [...decks] })); } catch (e) {} };
+
+/* ---------- geometry helpers ---------- */
+const D2R = Math.PI / 180;
+const W = GEO.lon1 - GEO.lon0, H = GEO.y1 - GEO.y0, CX = (GEO.lon0 + GEO.lon1) / 2, CY = (GEO.y0 + GEO.y1) / 2;
+const mercY = lat => Math.log(Math.tan(Math.PI / 4 + lat * D2R / 2)) / D2R;
+const wx = lon => lon - CX, wz = lat => -(mercY(lat) - CY);
+const LAND_H = 0.9;
+const polys = LAND.map(p => p.map(r => { const o = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; o.push([x / GEO.q - W / 2, y / GEO.q - H / 2]); } return o; }));
+let seed = 7;
+const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+/* ---------- scene ---------- */
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x000000, 0);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 1, 3000);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9fb0c8, 0.78);
+const sun = new THREE.DirectionalLight(0xfff4e0, 0.62);
+sun.position.set(-70, 150, 90);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 420 });
+sun.shadow.bias = -0.0006;
+scene.add(hemi, sun);
+
+// painted canvases: land colours and a soft coast mask for the water shader
+const CW = 1024, CH = Math.round(CW * H / W);
+const cxOf = x => (x + W / 2) / W * CW, cyOf = y => (1 - (y + H / 2) / H) * CH;
+function tracePolys(ctx) {
+  ctx.beginPath();
+  for (const p of polys) for (const r of p) {
+    ctx.moveTo(cxOf(r[0][0]), cyOf(r[0][1]));
+    for (let i = 1; i < r.length; i++) ctx.lineTo(cxOf(r[i][0]), cyOf(r[i][1]));
+    ctx.closePath();
+  }
+}
+function paintLand() {
+  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
+  const g = c.getContext('2d');
+  const stops = [[82, '#f3f6f4'], [74, '#dbe7da'], [66, '#a9cba3'], [57, '#8fbf8b'], [49, '#a7cc8c'], [42, '#c6d596'], [33, '#b9d38e'], [23, '#93c981'], [8, '#72be78'], [-11.5, '#63b571']];
+  const grad = g.createLinearGradient(0, 0, 0, CH);
+  for (const [lat, col] of stops) grad.addColorStop(clamp(cyOf(mercY(lat) - CY) / CH, 0, 1), col);
+  g.fillStyle = grad; g.fillRect(0, 0, CW, CH);
+  const blob = (lon, lat, r, col, a) => {
+    const x = cxOf(wx(lon)), y = cyOf(mercY(lat) - CY), R = r * CW / W;
+    g.save(); g.translate(x, y); g.scale(1, 1 / Math.cos(lat * D2R));
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, R);
+    rg.addColorStop(0, col); rg.addColorStop(0.55, col); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.globalAlpha = a; g.fillStyle = rg; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.restore();
+  };
+  const sand = '#efdca4', rock = '#cdb690';
+  [[46, 23, 14], [28, 24, 13], [41, 33, 7], [56, 32, 8], [61, 41, 9], [82, 39.5, 8], [104, 43, 10], [71, 27, 5], [32, 15, 9]].forEach(b => blob(b[0], b[1], b[2], sand, 0.9));
+  [[88, 33, 10], [72, 37, 5], [96, 48, 6], [50, 33, 4], [100, 30, 5]].forEach(b => blob(b[0], b[1], b[2], rock, 0.75));
+  const t = new THREE.CanvasTexture(c);
+  t.repeat.set(1 / W, 1 / H); t.offset.set(0.5, 0.5);
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+function paintMask() {
+  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, CW, CH);
+  g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,255,255,0.15)';
+  tracePolys(g);
+  for (const w of [50, 40, 31, 23, 16, 10, 5]) { g.lineWidth = w; g.stroke(); }
+  g.fillStyle = '#fff'; g.fill('evenodd');
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
+
+// land
+const shapes = polys.map(p => {
+  const s = new THREE.Shape(p[0].map(a => new THREE.Vector2(a[0], a[1])));
+  for (let i = 1; i < p.length; i++) s.holes.push(new THREE.Path(p[i].map(a => new THREE.Vector2(a[0], a[1]))));
+  return s;
+});
+const landGeo = new THREE.ExtrudeGeometry(shapes, { depth: LAND_H, bevelEnabled: false, curveSegments: 1 });
+landGeo.rotateX(-Math.PI / 2);
+const landTop = new THREE.MeshLambertMaterial({ map: paintLand() });
+const landSide = new THREE.MeshLambertMaterial({ color: 0xb08e5f });
+const land = new THREE.Mesh(landGeo, [landTop, landSide]);
+land.receiveShadow = true;
+scene.add(land);
+
+// crisp coast line on top of the land
+(() => {
+  const pos = [], ex = W / 2 - 0.03, ey = H / 2 - 0.03;
+  for (const p of polys) for (const r of p) for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length];
+    if ((Math.abs(a[0]) > ex && Math.abs(b[0]) > ex) || (Math.abs(a[1]) > ey && Math.abs(b[1]) > ey)) continue;
+    pos.push(a[0], LAND_H + 0.02, -a[1], b[0], LAND_H + 0.02, -b[1]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x4d6b4a, transparent: true, opacity: 0.45 })));
+})();
+
+// water with animated coast ripples
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: { mask: { value: paintMask() }, t: { value: 0 }, deep: { value: new THREE.Color() }, shallow: { value: new THREE.Color() }, foam: { value: new THREE.Color() } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `
+    uniform sampler2D mask; uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 foam; varying vec2 vUv;
+    void main(){
+      float m = texture2D(mask, vUv).r;
+      vec3 c = mix(deep, shallow, smoothstep(0.02, 0.85, m));
+      float band = sin(m * 22.0 - t * 1.4);
+      float rip = smoothstep(0.72, 1.0, band) * smoothstep(0.06, 0.4, m) * (1.0 - smoothstep(0.8, 1.0, m));
+      c = mix(c, foam, rip * 0.16);
+      float sw = sin(vUv.x * 70.0 + t * 0.6 + sin(vUv.y * 46.0 + t * 0.35) * 1.6) * sin(vUv.y * 58.0 - t * 0.45);
+      c += sw * 0.016 * (1.0 - m);
+      float edge = smoothstep(0.0, 0.012, vUv.x) * smoothstep(0.0, 0.012, 1.0 - vUv.x) * smoothstep(0.0, 0.012, vUv.y) * smoothstep(0.0, 0.012, 1.0 - vUv.y);
+      c *= 0.88 + 0.12 * edge;
+      gl_FragColor = vec4(c, 1.0);
+    }`
+});
+const water = new THREE.Mesh(new THREE.PlaneGeometry(W, H), waterMat);
+water.rotation.x = -Math.PI / 2;
+scene.add(water);
+const boardMat = new THREE.MeshLambertMaterial({ color: 0x1c4c82 });
+const board = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 5, H + 4), boardMat);
+board.position.y = -2.56;
+scene.add(board);
+(() => { // soft shadow under the table
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), rg = g.createRadialGradient(64, 64, 20, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(10,20,40,.38)'); rg.addColorStop(1, 'rgba(10,20,40,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, H * 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = -9; scene.add(m);
+})();
+
+// low-poly mountain ranges: [points, count, height]
+(() => {
+  const R = [
+    [[[59.5, 51.5], [59, 56], [59.5, 61], [62, 66], [65.5, 68]], 17, 1.7],
+    [[[39, 44], [43.5, 42.8], [48, 41]], 7, 2.4],
+    [[[74, 35], [79, 31], [84, 28.5], [89, 27.8], [95, 28.5]], 20, 3.6],
+    [[[71, 38], [75, 36], [78, 35]], 6, 3.2],
+    [[[78, 36.5], [86, 36], [94, 35.5]], 9, 2.6],
+    [[[70, 41.5], [77, 42], [85, 43]], 9, 2.8],
+    [[[84, 50.5], [89, 48.5], [95, 46]], 7, 2.2],
+    [[[92, 53], [100, 51.8]], 5, 1.8],
+    [[[65, 35], [70, 35.8]], 4, 2.6],
+    [[[45.5, 36], [50, 32.5], [54.5, 29]], 8, 2.2],
+    [[[50, 36.5], [54, 36.3]], 3, 2.2],
+    [[[30, 37], [36, 37.5]], 4, 1.8],
+    [[[35, 41], [40.5, 40.5]], 4, 1.8],
+    [[[112, 52], [120, 55.5], [130, 56.5]], 8, 1.6],
+    [[[127, 64], [130, 67], [136, 66]], 7, 1.7],
+    [[[140, 66], [147, 64]], 4, 1.7],
+    [[[157.5, 53], [159, 55.5], [161.5, 58.5]], 5, 2.2],
+    [[[134.5, 44.5], [137.5, 48]], 4, 1.4],
+    [[[137.4, 35.8], [139, 37]], 2, 1.8],
+    [[[73.8, 18], [75.5, 13], [76.8, 10]], 6, 1.4],
+    [[[96.5, 4.5], [100.3, 0], [103.5, -4]], 6, 1.6],
+    [[[94, 24], [94.3, 20]], 3, 1.8],
+    [[[99, 28], [100, 24]], 3, 1.9],
+    [[[38.5, 25], [42, 19], [44, 15]], 6, 1.6],
+    [[[104, 34], [110, 34]], 3, 1.6],
+    [[[137, -4], [142, -5], [146, -6]], 5, 2.2],
+    [[[114.5, 1.5], [116.3, 5.3]], 3, 1.5],
+    [[[37.5, 13], [39.3, 8.5]], 4, 1.8],
+    [[[120, 45], [122, 51]], 4, 1.3],
+    [[[165, 62.5], [172, 62.3]], 3, 1.5],
+    [[[82, 33], [90, 31.5], [96, 33]], 9, 2.0]
+  ];
+  const list = [];
+  for (const [pts, n, h] of R) for (let i = 0; i < n; i++) {
+    const f = n === 1 ? 0 : i / (n - 1) * (pts.length - 1), k = Math.min(Math.floor(f), pts.length - 2), u = f - k;
+    const lon = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u, lat = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u;
+    list.push({ x: wx(lon) + (rnd() - 0.5) * 1.1, z: wz(lat) + (rnd() - 0.5) * 1.1, h: h * (0.7 + rnd() * 0.5), a: rnd() * 6 });
+  }
+  const cone = new THREE.ConeGeometry(1, 1, 5);
+  const rock = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: 0x9b8a72, roughness: 1, flatShading: true }), list.length);
+  const snow = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), list.length);
+  const d = new THREE.Object3D();
+  list.forEach((m, i) => {
+    const r = m.h * 0.6;
+    d.position.set(m.x, LAND_H + m.h / 2, m.z); d.rotation.set(0, m.a, 0); d.scale.set(r, m.h, r); d.updateMatrix(); rock.setMatrixAt(i, d.matrix);
+    const s = m.h > 2 ? 0.45 : 0.3;
+    d.position.y = LAND_H + m.h - m.h * s / 2 + 0.02; d.scale.set(r * s * 1.06, m.h * s, r * s * 1.06); d.updateMatrix(); snow.setMatrixAt(i, d.matrix);
+  });
+  rock.castShadow = true;
+  scene.add(rock, snow);
+})();
+
+// two little ships (Vasco da Gama sailed to India, Magalhães across the Pacific)
+const boats = [[62, 9, 5.5, 3.5, 0.11], [149, 17, 8, 4.5, -0.07]].map(([lon, lat, rx, ry, sp]) => {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.8), new THREE.MeshLambertMaterial({ color: 0x8a5a33 }));
+  hull.position.y = 0.3;
+  const sail = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.9, 3), new THREE.MeshLambertMaterial({ color: 0xfffbf0 }));
+  sail.position.y = 1.5;
+  g.add(hull, sail); scene.add(g);
+  return { g, cx: wx(lon), cz: wz(lat), rx, ry, sp, ph: rnd() * 6 };
+});
+
+/* ---------- pins ---------- */
+const STEM = 3.0, HEAD_R = 1.0, HEAD_Y = STEM + HEAD_R * 0.8;
+const COL = { good: 0x1fb46a, bad: 0xe0344f, target: 0xffc93c };
+const stemGeo = new THREE.CylinderGeometry(0.13, 0.13, STEM, 6); stemGeo.translate(0, STEM / 2, 0);
+const headGeo = new THREE.SphereGeometry(HEAD_R, 20, 14);
+const discGeo = new THREE.CircleGeometry(0.9, 20); discGeo.rotateX(-Math.PI / 2);
+const stemMat = new THREE.MeshLambertMaterial({ color: 0x24324f });
+const discMat = new THREE.MeshBasicMaterial({ color: 0x0b1a33, transparent: true, opacity: 0.28, depthWrite: false });
+const labelsEl = $('#labels');
+const pins = ITEMS.map((it, i) => {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: CATS[it.cat].pin, roughness: 0.35, metalness: 0.05 });
+  const head = new THREE.Mesh(headGeo, mat); head.position.y = HEAD_Y; head.castShadow = true;
+  const stem = new THREE.Mesh(stemGeo, stemMat); stem.castShadow = true;
+  const disc = new THREE.Mesh(discGeo, discMat); disc.position.y = 0.04;
+  g.add(disc, stem, head);
+  const baseY = it.land ? LAND_H : 0;
+  g.position.set(wx(it.lon), baseY, wz(it.lat));
+  g.visible = false; scene.add(g);
+  const el = document.createElement('div'); el.className = 'lbl';
+  el.style.setProperty('--c', CATS[it.cat].css);
+  el.innerHTML = '<i></i>' + esc(it.n);
+  labelsEl.appendChild(el);
+  return { it, g, mat, baseY, el, cur: 0, want: false, state: 'cat', lbl: null, lblShown: null, click: false, hover: false,
+    delay: 0, ph: i * 1.7, sx: 0, sy: 0, onScreen: false, w: 0, s: 1 };
+});
+const pinOf = id => pins.find(p => p.it.id === id);
+const ringMat = new THREE.MeshBasicMaterial({ color: COL.target, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
+const ringGeo = new THREE.RingGeometry(1.25, 1.75, 40); ringGeo.rotateX(-Math.PI / 2);
+const rings = [0, 1].map(() => { const m = new THREE.Mesh(ringGeo, ringMat.clone()); m.visible = false; scene.add(m); return m; });
+let ringPin = null;
+
+/* ---------- camera rig ---------- */
+const cam = { tx: 0, tz: 0, dist: 220, az: 0, pol: 0.62 };
+let tween = null, flew = false, fit = 220, vw = 1, vh = 1;
+const TILT = 0.62;
+function applyCam() {
+  cam.pol = clamp(cam.pol, 0.02, 1.12);
+  cam.dist = clamp(cam.dist, 14, fit * 1.25);
+  cam.tx = clamp(cam.tx, -W / 2, W / 2); cam.tz = clamp(cam.tz, -H / 2, H / 2);
+  const sp = Math.sin(cam.pol), cp = Math.cos(cam.pol);
+  camera.position.set(cam.tx + cam.dist * sp * Math.sin(cam.az), cam.dist * cp, cam.tz + cam.dist * sp * Math.cos(cam.az));
+  camera.lookAt(cam.tx, 0, cam.tz);
+  camera.updateMatrixWorld();
+}
+const home = () => ({ tx: 0, tz: 0, dist: fit, az: 0, pol: TILT });
+function fly(to, dur = 950) {
+  const t = Object.assign({}, cam, to);
+  const d = Math.atan2(Math.sin(t.az - cam.az), Math.cos(t.az - cam.az));
+  t.az = cam.az + d;
+  if (reduce || dur <= 0) { Object.assign(cam, t); tween = null; return; }
+  tween = { from: Object.assign({}, cam), to: t, t0: performance.now(), dur };
+}
+function flyToPin(p, dur) {
+  flew = true;
+  const dist = Math.min(p.it.z * (G.mode === 'learn' ? 1.35 : 1.75) * Math.max(1, 1.25 / camera.aspect), fit);
+  // don't swing past the edge of the table: keep a pin near the edge on screen but off-centre
+  const half = dist * Math.tan(camera.fov * D2R / 2) * camera.aspect * 0.85, x = p.g.position.x;
+  const tx = half < W / 2 ? clamp(x, -W / 2 + half, W / 2 - half) : 0;
+  const halfZ = dist * Math.tan(camera.fov * D2R / 2) * 0.55 / Math.cos(0.74) * 0.85, z = p.g.position.z;
+  const tz = halfZ < H / 2 ? clamp(z, -H / 2 + halfZ, H / 2 - halfZ) : 0;
+  fly({ tx, tz, dist, pol: 0.74, az: clamp(x / W * 0.7, -0.3, 0.3) }, dur);
+}
+function flyHome(dur) { flew = false; fly(home(), dur); }
+// keep the map centred in the free space between the top bar and the card
+function frameView() {
+  const kbOpen = document.documentElement.classList.contains('kb');
+  const topH = kbOpen ? 0 : $('.top').getBoundingClientRect().bottom;
+  const cardTop = $('#card').getBoundingClientRect().top || vh - 180;
+  const cardH = Math.min(vh - cardTop, vh * 0.45);
+  const off = Math.round((cardH - topH) / 2 + vh * 0.028);
+  camera.setViewOffset(vw, vh, 0, off, vw, vh);
+  camera.updateProjectionMatrix();
+  return { topH, cardH };
+}
+let pinK = 1;
+function resize() {
+  vw = canvas.clientWidth || window.innerWidth; vh = canvas.clientHeight || window.innerHeight;
+  renderer.setSize(vw, vh, false);
+  camera.aspect = vw / vh;
+  const { topH, cardH } = frameView();
+  const occ = Math.min(topH + cardH, vh * 0.6);
+  const tv = Math.tan(camera.fov * D2R / 2), free = (vh - occ) / vh;
+  fit = Math.max((camera.aspect < 0.8 ? 86 : W / 2 + 8) / (tv * camera.aspect), (H / 2 * Math.cos(TILT) * 1.17) / (tv * free));
+  pinK = clamp(Math.min(vw, vh) / 700, 0.72, 1);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  fx.width = Math.round(vw * dpr); fx.height = Math.round(vh * dpr); fxc.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// pointer controls: drag = pan, wheel/pinch = zoom, right-drag / shift-drag / two-finger twist = rotate
+const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tmpV = new THREE.Vector3();
+function groundAt(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera({ x: (cx - r.left) / r.width * 2 - 1, y: -((cy - r.top) / r.height * 2 - 1) }, camera);
+  return ray.ray.intersectPlane(ground, tmpV) ? tmpV.clone() : null;
+}
+const ptrs = new Map();
+let drag = null;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  tween = null;
+  if (ptrs.size === 1) {
+    drag = { mode: (e.button === 2 || e.shiftKey) ? 'orbit' : 'pan', x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0, t0: performance.now(), grab: groundAt(e.clientX, e.clientY), type: e.pointerType };
+  } else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    drag = { mode: 'pinch', len: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), dist: cam.dist, az: cam.az, moved: 99,
+      grab: groundAt((a.x + b.x) / 2, (a.y + b.y) / 2) };
+  }
+  canvas.classList.add('grabbing');
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) { if (e.pointerType === 'mouse') hoverAt(e.clientX, e.clientY); return; }
+  p.x = e.clientX; p.y = e.clientY;
+  if (!drag) return;
+  if (drag.mode === 'pinch' && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()];
+    const len = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
+    cam.dist = drag.dist * drag.len / Math.max(len, 1);
+    cam.az = drag.az - (ang - drag.ang);
+    applyCam();
+    const g = groundAt((a.x + b.x) / 2, (a.y + b.y) / 2);
+    if (g && drag.grab) { cam.tx += drag.grab.x - g.x; cam.tz += drag.grab.z - g.z; }
+    return;
+  }
+  const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly;
+  drag.lx = e.clientX; drag.ly = e.clientY;
+  drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0));
+  if (drag.moved < 5) return;
+  if (drag.mode === 'orbit') { cam.az -= dx * 0.006; cam.pol -= dy * 0.005; }
+  else if (drag.mode === 'pan' && drag.grab) {
+    applyCam();
+    const g = groundAt(e.clientX, e.clientY);
+    if (g) { cam.tx += drag.grab.x - g.x; cam.tz += drag.grab.z - g.z; }
+  }
+});
+function endPtr(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  const d = drag;
+  if (ptrs.size === 0) {
+    canvas.classList.remove('grabbing');
+    drag = null;
+    if (d && e.type === 'pointerup' && d.moved < 7 && performance.now() - d.t0 < 600) {
+      const fat = d.type !== 'mouse', near = pickAll(e.clientX, e.clientY, fat ? 36 : 26);
+      const active = G.mode === 'learn' || (G.mode === 'find' && G.phase === 'ask');
+      if (near.length > 1 && fat && active && near[1].d - near[0].d < 12 && cam.dist > 45) {
+        const g = groundAt(e.clientX, e.clientY);
+        const nd = Math.max(cam.dist * 0.45, 32), f = nd / cam.dist;
+        if (g) fly({ tx: g.x + (cam.tx - g.x) * f, tz: g.z + (cam.tz - g.z) * f, dist: nd }, 480);
+        toast('Je tu veľa špendlíkov. Mapa sa priblížila, ťukni ešte raz.');
+      } else if (near.length) onPin(near[0].p);
+    }
+  } else if (ptrs.size === 1) {
+    const [a] = [...ptrs.values()];
+    drag = { mode: 'pan', x0: a.x, y0: a.y, lx: a.x, ly: a.y, moved: 99, t0: 0, grab: groundAt(a.x, a.y) };
+  }
+}
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  tween = null;
+  const g0 = groundAt(e.clientX, e.clientY);
+  cam.dist *= Math.exp(clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.01 : 0.0016));
+  applyCam();
+  const g1 = groundAt(e.clientX, e.clientY);
+  if (g0 && g1) { cam.tx += g0.x - g1.x; cam.tz += g0.z - g1.z; }
+}, { passive: false });
+canvas.addEventListener('keydown', e => {
+  const step = cam.dist * 0.12, c = Math.cos(cam.az), s = Math.sin(cam.az);
+  const mv = (dx, dz) => { tween = null; cam.tx += dx * c + dz * s; cam.tz += -dx * s + dz * c; };
+  if (e.key === 'ArrowLeft') mv(-step, 0); else if (e.key === 'ArrowRight') mv(step, 0);
+  else if (e.key === 'ArrowUp') mv(0, -step); else if (e.key === 'ArrowDown') mv(0, step);
+  else if (e.key === '+' || e.key === '=') fly({ dist: cam.dist * 0.7 }, 250); else if (e.key === '-') fly({ dist: cam.dist * 1.4 }, 250);
+  else return;
+  e.preventDefault();
+});
+$('#zin').onclick = () => { fly({ dist: cam.dist * 0.62 }, 320); };
+$('#zout').onclick = () => { fly({ dist: cam.dist * 1.6 }, 320); };
+$('#rotl').onclick = () => { fly({ az: cam.az + 0.5 }, 420); };
+$('#rotr').onclick = () => { fly({ az: cam.az - 0.5 }, 420); };
+$('#tilt').onclick = () => { const flat = cam.pol > 0.3; fly({ pol: flat ? 0.02 : TILT, az: flat ? 0 : cam.az }, 520); $('#tilt').textContent = flat ? '3D' : '2D'; };
+$('#home').onclick = () => { flyHome(700); $('#tilt').textContent = '2D'; };
+
+function pickAll(cx, cy, radius) {
+  const r = canvas.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, out = [];
+  for (const p of pins) {
+    if (!p.click || !p.onScreen || p.cur < 0.5) continue;
+    const d = Math.min(Math.hypot(p.sx - x, p.sy - y), Math.hypot(p.bx - x, p.by - y) + 6);
+    if (d < radius) out.push({ p, d });
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+const pickAt = (cx, cy, radius) => { const n = pickAll(cx, cy, radius); return n.length ? n[0].p : null; };
+const toastEl = $('#toast');
+let toastT = 0;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.style.top = Math.round($('.top').getBoundingClientRect().bottom + 8) + 'px';
+  toastEl.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2400);
+}
+let hovered = null;
+function hoverAt(cx, cy) {
+  const p = pickAt(cx, cy, 22);
+  if (p === hovered) return;
+  if (hovered) hovered.hover = false;
+  hovered = p; if (p) p.hover = true;
+  canvas.classList.toggle('pointing', !!p);
+}
+
+/* ---------- confetti + sound ---------- */
+const fx = $('#fx'), fxc = fx.getContext('2d');
+let parts = [];
+function burst(x, y, n = 26) {
+  if (reduce) return;
+  const cols = ['#ffc93c', '#ff6b8b', '#4cc9f0', '#7ae582', '#b388ff', '#ffffff'];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 260;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 180, r: 3 + Math.random() * 4, c: cols[i % cols.length], life: 0.9 + Math.random() * 0.5, t: 0, rot: Math.random() * 6 });
+  }
+}
+function drawFx(dt) {
+  if (!parts.length && !fxDirty) return;
+  fxc.clearRect(0, 0, vw, vh); fxDirty = parts.length > 0;
+  parts = parts.filter(p => (p.t += dt) < p.life);
+  for (const p of parts) {
+    p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += dt * 8;
+    fxc.save(); fxc.globalAlpha = 1 - p.t / p.life; fxc.translate(p.x, p.y); fxc.rotate(p.rot);
+    fxc.fillStyle = p.c; fxc.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2); fxc.restore();
+  }
+}
+let fxDirty = false, actx = null;
+function sfx(kind) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const seq = { ok: [[660, 0, .1], [880, .09, .16]], bad: [[220, 0, .16, 'triangle'], [165, .1, .2, 'triangle']], win: [[523, 0, .12], [659, .11, .12], [784, .22, .12], [1047, .33, .3]], tap: [[520, 0, .05]] }[kind] || [];
+    for (const [f, at, dur, type] of seq) {
+      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + at;
+      o.type = type || 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.13, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+  } catch (e) {}
+}
+
+/* ---------- game state ---------- */
+const G = { mode: 'learn', queue: [], cur: null, tries: 0, total: 0, first: 0, misses: new Set(), solved: new Set(), phase: 'ask',
+  sel: null, namesOn: true, listOpen: false, opts: [], picked: null, fb: null, fbClass: '', revealed: false, flash: new Map(), round: null };
+let timer = 0;
+const pool = () => ITEMS.filter(i => decks.has(i.cat));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const kindChip = it => `<span class="kind" style="--c:${CATS[it.cat].css}">${esc(it.kind)}</span>`;
+const stars = (n, of = 3) => { let s = ''; for (let i = 0; i < of; i++) s += i < n ? '<b>★</b>' : '★'; return s; };
+function bump(id, d) { mastery[id] = clamp((mastery[id] || 0) + d, 0, 3); save(); meter(); }
+function meter() {
+  const n = ITEMS.filter(i => (mastery[i.id] || 0) >= 2).length;
+  $('#meterTxt').textContent = `${n} / ${ITEMS.length}`;
+  $('#meterBar').style.width = (n / ITEMS.length * 100) + '%';
+}
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function lev(a, b) {
+  const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 9;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[n];
+}
+function checkTyped(it, raw) {
+  const v = norm(raw); if (!v) return null;
+  const full = norm(it.n), bare = full.replace(/ (polostrov|ostrovy|ostrov|more|ocean|zaliv|prieliv|prieplav)$/, '');
+  const ok = new Set([full, bare, ...(it.alt || []).map(norm)]);
+  if (ok.has(v)) return 'exact';
+  for (const o of ok) if (o.length >= 6 && lev(o, v) <= 1) return 'near';
+  return 'no';
+}
+
+function setMode(m) {
+  clearTimeout(timer);
+  G.mode = m; G.sel = null; G.cur = null; G.listOpen = false; G.flash.clear(); G.revealed = false;
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+  $('#sets').hidden = m === 'notes';
+  if (m === 'learn') { G.phase = 'ask'; flyHome(800); render(); }
+  else { if (m === 'find' || m === 'notes') flyHome(800); startRound(); }
+}
+function startRound(items) {
+  const src = items || (G.mode === 'notes' ? NOTES : pool());
+  G.round = src;
+  G.queue = shuffle(src); G.total = G.queue.length; G.first = 0; G.misses = new Set(); G.solved = new Set(); G.flash.clear();
+  nextQ();
+}
+function nextQ() {
+  clearTimeout(timer);
+  G.revealed = false; G.picked = null; G.fb = null; G.fbClass = ''; G.tries = 0; G.flash.clear();
+  if (!G.queue.length) {
+    G.phase = 'end'; G.cur = null; flyHome(900); sfx('win');
+    burst(vw / 2, vh * 0.4, 70); render(); return;
+  }
+  G.cur = G.queue.shift(); G.phase = 'ask';
+  if (G.mode === 'name') {
+    const same = ITEMS.filter(i => i.id !== G.cur.id && i.cat === G.cur.cat), kin = same.filter(i => i.kind === G.cur.kind);
+    const pick = shuffle(kin).slice(0, 2); const rest = shuffle(same.filter(i => !pick.includes(i)));
+    G.opts = shuffle([G.cur, ...pick, ...rest].slice(0, 4)).map(i => ({ id: i.id, t: i.n }));
+  } else if (G.mode === 'notes') {
+    G.opts = shuffle([G.cur.a, ...G.cur.o]).map(t => ({ id: t, t }));
+  }
+  if (G.mode === 'name' || G.mode === 'type') flyToPin(pinOf(G.cur.id));
+  else if (flew) flyHome(800);
+  render();
+  if (G.mode === 'type' && !touch) { const inp = $('#answer'); if (inp) inp.focus({ preventScroll: true }); }
+}
+function markWrong() {
+  if (G.tries === 0) { if (G.mode !== 'notes') bump(G.cur.id, -1); G.misses.add(G.cur.id); }
+  G.tries++;
+}
+function requeue() { G.queue.splice(Math.min(2, G.queue.length), 0, G.cur); }
+function correct(msg) {
+  const it = G.cur;
+  if (G.tries === 0 && G.mode !== 'notes') bump(it.id, 1);
+  if (G.tries === 0 && !G.misses.has(it.id)) G.first++;
+  if (G.tries > 0) requeue(); else G.solved.add(it.id);
+  G.phase = 'wait'; G.fb = msg || 'Správne!'; G.fbClass = 'good';
+  sfx('ok');
+  const p = G.mode === 'notes' ? (it.at && pinOf(it.at)) : pinOf(it.id);
+  if (p && p.onScreen) burst(p.sx, p.sy); else burst(vw / 2, vh * 0.45);
+  if (G.mode === 'notes' && p) flyToPin(p);
+  render();
+  timer = setTimeout(nextQ, G.mode === 'notes' && p ? 2000 : 1300);
+}
+function wrongAndWait(msg) {
+  markWrong(); requeue();
+  G.phase = 'wait'; G.revealed = true; G.fb = msg; G.fbClass = 'bad'; sfx('bad');
+  const p = G.mode === 'notes' ? (G.cur.at && pinOf(G.cur.at)) : pinOf(G.cur.id);
+  if (p) flyToPin(p);
+  render();
+  const b = $('#card [data-act="continue"]'); if (b) b.focus({ preventScroll: true });
+}
+function onPin(p) {
+  if (G.mode === 'learn') { sfx('tap'); select(p.it); return; }
+  if (G.mode !== 'find' || G.phase !== 'ask') return;
+  if (p.it.id === G.cur.id) { correct(G.tries ? 'Teraz je to správne.' : 'Správne!'); return; }
+  if (G.solved.has(p.it.id)) return;
+  markWrong(); sfx('bad');
+  G.flash.set(p.it.id, performance.now() + 2600);
+  if (G.tries >= 2) {
+    requeue(); G.phase = 'wait'; G.revealed = true; G.fbClass = 'bad';
+    G.fb = `To je ${esc(p.it.n)}. <b>${esc(G.cur.n)}</b> nájdeš tam, kde svieti žltý špendlík.`;
+    flyToPin(pinOf(G.cur.id));
+  } else {
+    G.fbClass = 'bad'; G.fb = `To je <b>${esc(p.it.n)}</b> (${esc(p.it.kind)}). Skús to ešte raz.`;
+  }
+  render();
+}
+function select(it) {
+  G.sel = it; G.listOpen = false;
+  flyToPin(pinOf(it.id));
+  render();
+}
+function stepSel(d) {
+  const ps = pool(); if (!ps.length) return;
+  const i = G.sel ? ps.findIndex(x => x.id === G.sel.id) : (d > 0 ? -1 : 0);
+  select(ps[(i + d + ps.length) % ps.length]);
+}
+
+/* ---------- card ---------- */
+const card = $('#card');
+function progressBar() { return `<div class="bar"><i style="width:${G.total ? G.solved.size / G.total * 100 : 0}%"></i></div>`; }
+const counter = () => `${Math.min(G.solved.size + 1, G.total)} / ${G.total}`;
+function render() {
+  let h = '';
+  const it = G.cur;
+  if (G.mode === 'learn') {
+    const ps = pool(), s = G.sel && ps.find(x => x.id === G.sel.id) ? G.sel : null;
+    if (!s) G.sel = null;
+    if (s) {
+      h += `<p class="eyebrow">${kindChip(s)}<span>${ps.indexOf(s) + 1} / ${ps.length}</span><span class="stars" title="Ako dobre to už vieš">${stars(mastery[s.id] || 0)}</span></p>
+        <h2>${esc(s.n)}</h2><p class="fact">${esc(s.f)}</p>`;
+    } else {
+      h += `<p class="eyebrow">Prehliadka · ${ps.length} miest</p><h2>${touch ? 'Ťukni' : 'Klikni'} na špendlík na mape</h2>
+        <p class="fact">Každý špendlík je jedno miesto zo slepej mapy. Prejdi si ich a potom sa vyskúšaj v kvíze.</p>
+        <p class="hint">${touch ? 'Prstom mapu posúvaš, dvoma prstami ju približuješ a otáčaš.' : 'Ťahaním mapu posúvaš, kolieskom približuješ, pravým tlačidlom ju otáčaš.'}</p>`;
+    }
+    if (G.listOpen) h += `<div class="list">${ps.map(x => `<button data-go="${x.id}" style="--c:${CATS[x.cat].css}" class="${s && s.id === x.id ? 'on' : ''}${(mastery[x.id] || 0) >= 2 ? ' done' : ''}">${esc(x.n)}</button>`).join('')}</div>`;
+    h += `<div class="row">${s ? '<button class="btn" data-act="prev">Späť</button><button class="btn primary" data-act="next">Ďalšie<span class="xs-hide"> miesto</span></button>' : '<button class="btn primary" data-act="next">Spusti<span class="xs-hide"> prehliadku</span></button>'}
+      <button class="btn" data-act="names">${G.namesOn ? 'Skry názvy' : 'Ukáž názvy'}</button>
+      <button class="btn" data-act="list">${G.listOpen ? 'Zavri<span class="xs-hide"> zoznam</span>' : 'Zoznam<span class="xs-hide"> miest</span>'}</button>
+      <button class="btn push xs-hide" data-act="quiz">Vyskúšaj ma</button></div>`;
+  } else if (G.phase === 'end') {
+    const pct = G.total ? G.first / G.total : 0, st = pct >= 0.9 ? 3 : pct >= 0.65 ? 2 : 1;
+    const miss = (G.round || []).filter(x => G.misses.has(x.id));
+    h += `<p class="eyebrow">Koniec kola</p><div class="bigstars">${stars(st)}</div>
+      <h2>${G.first} z ${G.total} na prvý pokus</h2>
+      <p class="fact">${miss.length ? 'Ešte si zopakuj: ' + miss.map(x => esc(x.n || x.q)).join(G.mode === 'notes' ? ' ' : ', ') + (G.mode === 'notes' ? '' : '.') : 'Bez jedinej chyby. Toto už vieš.'}</p>
+      <div class="row"><button class="btn primary" data-act="${miss.length ? 'retry' : 'again'}">${miss.length ? 'Precvič chyby' : 'Ešte raz'}</button>
+      ${miss.length ? '<button class="btn" data-act="again">Celé kolo znova</button>' : ''}<button class="btn" data-act="learn">Späť na prehliadku</button></div>`;
+  } else if (!it) {
+    h += `<p class="eyebrow">Nič na precvičenie</p><h2 class="q">Hore zapni aspoň jednu skupinu miest.</h2>`;
+  } else if (G.mode === 'find') {
+    h += `<p class="eyebrow"><span>Nájdi na mape · ${counter()}</span>${kindChip(it)}</p><h2>${esc(it.n)}</h2>
+      <p class="fb ${G.fbClass}">${G.fb || (touch ? 'Ťukni na správny špendlík. Dvoma prstami si mapu priblížiš.' : 'Klikni na správny špendlík. Mapu si môžeš priblížiť.')}</p>
+      <div class="row">${G.phase === 'wait' && G.revealed ? '<button class="btn primary" data-act="continue">Ďalej</button>' : G.phase === 'ask' ? '<button class="btn" data-act="reveal">Neviem, ukáž mi to</button>' : ''}</div>${progressBar()}`;
+  } else if (G.mode === 'name' || G.mode === 'notes') {
+    const key = G.mode === 'name' ? it.id : it.a, long = G.mode === 'notes' && G.opts.some(o => o.t.length > 26);
+    h += `<p class="eyebrow">${G.mode === 'name' ? 'Čo je to?' : 'Poznámky'} · ${counter()}</p>
+      <h2 class="q">${G.mode === 'name' ? 'Ako sa volá miesto so žltým špendlíkom?' : esc(it.q)}</h2>
+      <div class="opts${long ? ' long' : ''}">${G.opts.map((o, i) => {
+        const cls = G.phase === 'wait' ? (o.id === key ? ' good' : o.id === G.picked ? ' bad' : '') : '';
+        return `<button class="opt${cls}" data-opt="${esc(o.id)}" ${G.phase === 'wait' ? 'disabled' : ''}><kbd>${i + 1}</kbd><span>${esc(o.t)}</span></button>`;
+      }).join('')}</div>
+      <div class="row"><p class="fb ${G.fbClass}">${G.fb || ''}</p>${G.phase === 'wait' && G.revealed ? '<button class="btn primary push" data-act="continue">Ďalej</button>' : ''}</div>${progressBar()}`;
+  } else if (G.mode === 'type') {
+    const done = G.phase === 'wait';
+    h += `<p class="eyebrow"><span>Napíš to · ${counter()}</span>${kindChip(it)}</p><h2 class="q">Ako sa volá miesto so žltým špendlíkom?</h2>
+      <form class="typeform" id="typeForm" autocomplete="off"><input id="answer" type="text" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Napíš názov" aria-label="Názov miesta" ${done ? 'readonly' : ''} class="${done ? G.fbClass : ''}" value="${esc(G.picked || '')}">
+      ${done ? '' : '<button class="btn primary" type="submit">Skontroluj</button>'}</form>
+      <div class="row"><p class="fb ${G.fbClass}">${G.fb || 'Na dĺžňoch a mäkčeňoch nezáleží.'}</p>
+      ${done && G.revealed ? '<button class="btn primary push" data-act="continue">Ďalej</button>' : done ? '' : '<button class="btn push" data-act="reveal">Neviem</button>'}</div>${progressBar()}`;
+  }
+  card.innerHTML = h;
+  syncScene();
+}
+card.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const act = b.dataset.act;
+  if (b.dataset.go) { select(ITEMS.find(i => i.id === b.dataset.go)); return; }
+  if (b.dataset.opt !== undefined) { answerOpt(b.dataset.opt); return; }
+  if (act === 'next') stepSel(1); else if (act === 'prev') stepSel(-1);
+  else if (act === 'names') { G.namesOn = !G.namesOn; render(); }
+  else if (act === 'list') { G.listOpen = !G.listOpen; render(); }
+  else if (act === 'quiz') setMode('find');
+  else if (act === 'continue') nextQ();
+  else if (act === 'again') startRound(G.mode === 'notes' ? NOTES : pool());
+  else if (act === 'retry') startRound((G.round || []).filter(x => G.misses.has(x.id)));
+  else if (act === 'learn') setMode('learn');
+  else if (act === 'reveal') {
+    if (G.mode === 'find') {
+      markWrong(); requeue(); G.phase = 'wait'; G.revealed = true; G.fbClass = ''; sfx('tap');
+      G.fb = `<b>${esc(G.cur.n)}</b> nájdeš tam, kde svieti žltý špendlík. Ešte sa k tomu vrátime.`;
+      flyToPin(pinOf(G.cur.id)); render();
+    } else wrongAndWait(`Je to <b>${esc(G.cur.n)}</b>. Ešte sa k tomu vrátime.`);
+  }
+});
+card.addEventListener('submit', e => {
+  e.preventDefault();
+  if (G.mode !== 'type' || G.phase !== 'ask') return;
+  const raw = $('#answer').value, res = checkTyped(G.cur, raw);
+  if (!res) return;
+  G.picked = raw;
+  if (res === 'exact') correct(`Správne, <b>${esc(G.cur.n)}</b>.`);
+  else if (res === 'near') correct(`Skoro presne. Píše sa to <b>${esc(G.cur.n)}</b>.`);
+  else wrongAndWait(`Správne je <b>${esc(G.cur.n)}</b>.`);
+});
+function answerOpt(id) {
+  if (G.phase !== 'ask' || !G.cur) return;
+  G.picked = id;
+  const right = G.mode === 'name' ? G.cur.id : G.cur.a, label = G.mode === 'name' ? G.cur.n : G.cur.a;
+  if (id === right) correct('Správne!'); else wrongAndWait(`Správne je <b>${esc(label)}</b>.`);
+}
+document.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if ((G.mode === 'name' || G.mode === 'notes') && G.phase === 'ask' && /^[1-4]$/.test(e.key) && G.opts[e.key - 1]) answerOpt(G.opts[e.key - 1].id);
+  else if (e.key === 'Enter' && G.phase === 'wait' && G.revealed && document.activeElement.tagName !== 'BUTTON') nextQ();
+});
+
+/* ---------- which pins / labels show in each mode ---------- */
+function syncScene() {
+  const inPool = new Set(pool().map(i => i.id));
+  ringPin = null;
+  for (const p of pins) {
+    const id = p.it.id; let want = false, state = 'cat', lbl = null, click = false;
+    if (G.mode === 'learn') {
+      want = inPool.has(id); click = want;
+      const sel = G.sel && G.sel.id === id;
+      lbl = sel ? 'sel' : (G.namesOn && want ? 'plain' : null);
+      if (sel) ringPin = p;
+    } else if (G.phase === 'end') {
+      want = (G.round || []).some(x => x.id === id);
+      if (want) { lbl = 'plain'; if (G.misses.has(id)) { state = 'bad'; lbl = 'bad'; } }
+    } else if (G.mode === 'find' && G.cur) {
+      want = (G.round || []).some(x => x.id === id); click = want;
+      if (G.solved.has(id)) { state = 'good'; lbl = 'good'; }
+      if (id === G.cur.id && G.phase === 'wait') { if (G.revealed) { state = 'target'; lbl = 'target'; ringPin = p; } else { state = 'good'; lbl = 'good'; } }
+      if (G.flash.has(id)) { state = 'bad'; lbl = 'bad'; }
+    } else if ((G.mode === 'name' || G.mode === 'type') && G.cur) {
+      want = id === G.cur.id;
+      if (want) { state = 'target'; ringPin = p; if (G.phase === 'wait') { lbl = G.fbClass === 'good' ? 'good' : 'target'; if (G.fbClass === 'good') state = 'good'; } }
+    } else if (G.mode === 'notes' && G.cur) {
+      want = G.phase === 'wait' && G.cur.at === id;
+      if (want) { state = 'target'; lbl = 'target'; ringPin = p; }
+    }
+    p.want = want; p.click = click; p.lbl = want ? lbl : null;
+    if (p.state !== state) { p.state = state; p.mat.color.setHex(state === 'cat' ? CATS[p.it.cat].pin : COL[state]); p.mat.emissive.setHex(state === 'target' ? 0x553300 : 0x000000); }
+  }
+}
+
+/* ---------- top bar ---------- */
+function drawSets() {
+  $('#sets').innerHTML = Object.keys(CATS).map(k => `<button class="set" id="set-${k}" data-set="${k}" aria-pressed="${decks.has(k)}" style="--c:${CATS[k].css}"><i></i><span class="xs-hide">${CATS[k].name}</span><span class="xs-show">${CATS[k].short}</span> <small>${ITEMS.filter(i => i.cat === k).length}</small></button>`).join('');
+}
+$('#sets').addEventListener('click', e => {
+  const b = e.target.closest('[data-set]'); if (!b) return;
+  const k = b.dataset.set;
+  if (decks.has(k)) { if (decks.size === 1) return; decks.delete(k); } else decks.add(k);
+  save(); drawSets();
+  if (G.mode === 'learn') render(); else startRound();
+});
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
+const soundBtn = $('#soundBtn');
+const drawSound = () => { $('#soundTxt').textContent = soundOn ? 'Zvuk: zap.' : 'Zvuk: vyp.'; soundBtn.setAttribute('aria-pressed', soundOn); soundBtn.setAttribute('aria-label', soundOn ? 'Zvuk je zapnutý' : 'Zvuk je vypnutý'); };
+soundBtn.onclick = () => { soundOn = !soundOn; save(); drawSound(); sfx('tap'); };
+
+/* ---------- theme ---------- */
+function applyTheme() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  waterMat.uniforms.deep.value.set(v('--sea-deep') || '#2f80c6');
+  waterMat.uniforms.shallow.value.set(v('--sea-shallow') || '#86d3e8');
+  waterMat.uniforms.foam.value.set(v('--sea-foam') || '#ffffff');
+  boardMat.color.set(v('--board') || '#1c4c82');
+  const k = parseFloat(v('--sun')) || 1;
+  hemi.intensity = 0.78 * k; sun.intensity = 0.62 * k;
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+/* ---------- frame loop ---------- */
+const v3 = new THREE.Vector3();
+function project(x, y, z) {
+  v3.set(x, y, z).project(camera);
+  return { x: (v3.x * 0.5 + 0.5) * vw, y: (-v3.y * 0.5 + 0.5) * vh, ok: v3.z < 1 && v3.x > -1.15 && v3.x < 1.15 && v3.y > -1.15 && v3.y < 1.15 };
+}
+let last = performance.now(), frameNo = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { last = now; return; }
+  const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000; last = now; frameNo++;
+  if (tween) {
+    const u = clamp((now - tween.t0) / tween.dur, 0, 1), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    for (const k of ['tx', 'tz', 'dist', 'az', 'pol']) cam[k] = tween.from[k] + (tween.to[k] - tween.from[k]) * e;
+    if (u >= 1) tween = null;
+  }
+  applyCam();
+  waterMat.uniforms.t.value = reduce ? 0 : t;
+  for (const [id, until] of G.flash) if (now > until) { G.flash.delete(id); syncScene(); }
+
+  const k = clamp(cam.dist / 125, 0.25, 4) * pinK;
+  for (const p of pins) {
+    if (now >= p.delay) p.cur += ((p.want ? 1 : 0) - p.cur) * Math.min(1, dt * (reduce ? 60 : 9));
+    const emph = p.state === 'target' || p === ringPin ? 1.25 : 1;
+    const s = k * p.cur * (p.hover ? 1.15 : 1) * emph;
+    p.s = s; p.g.visible = p.cur > 0.02;
+    if (!p.g.visible) { p.onScreen = false; continue; }
+    p.g.scale.setScalar(s);
+    p.g.position.y = p.baseY + (!p.it.land && !reduce ? Math.sin(t * 1.6 + p.ph) * 0.1 : 0);
+    const a = project(p.g.position.x, p.g.position.y + HEAD_Y * s, p.g.position.z), b = project(p.g.position.x, p.g.position.y, p.g.position.z);
+    p.sx = a.x; p.sy = a.y; p.bx = b.x; p.by = b.y; p.onScreen = a.ok;
+    p.topY = project(p.g.position.x, p.g.position.y + (HEAD_Y + HEAD_R) * s, p.g.position.z).y;
+  }
+  rings.forEach((r, i) => {
+    r.visible = !!ringPin && ringPin.cur > 0.3;
+    if (!r.visible) return;
+    const ph = reduce ? 0.3 + i * 0.3 : (t * 0.7 + i * 0.5) % 1;
+    r.position.set(ringPin.g.position.x, ringPin.baseY + 0.08, ringPin.g.position.z);
+    r.scale.setScalar(k * (0.9 + ph * 1.9)); r.material.opacity = 0.85 * (1 - ph);
+  });
+  for (const b of boats) {
+    const a = (reduce ? 0 : t * b.sp) + b.ph;
+    b.g.position.set(b.cx + Math.cos(a) * b.rx, reduce ? 0 : Math.sin(t * 2 + b.ph) * 0.06, b.cz + Math.sin(a) * b.ry);
+    b.g.rotation.y = Math.atan2(Math.sin(a) * b.rx * Math.sign(b.sp), Math.cos(a) * b.ry * Math.sign(b.sp));
+    b.g.rotation.z = reduce ? 0 : Math.sin(t * 1.7 + b.ph) * 0.06;
+  }
+  renderer.render(scene, camera);
+  placeLabels();
+  drawFx(dt);
+}
+const PRIO = { sel: 0, target: 0, bad: 1, good: 2, plain: 3 };
+function placeLabels() {
+  const placed = [];
+  const order = pins.filter(p => p.lbl && p.onScreen && p.cur > 0.5).sort((a, b) => PRIO[a.lbl] - PRIO[b.lbl]);
+  const shown = new Set();
+  for (const p of order) {
+    if (p.lblShown !== p.lbl) { p.el.className = 'lbl ' + p.lbl; p.lblShown = p.lbl; p.w = 0; }
+    if (!p.w || frameNo % 90 === 0) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
+    const x = clamp(p.sx - p.w / 2, 4, Math.max(4, vw - p.w - 4)), y = p.topY - p.h - 5;
+    const r = { x: x - 2, y: y - 2, w: p.w + 4, h: p.h + 4 };
+    if (PRIO[p.lbl] >= 2 && placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) continue;
+    placed.push(r); shown.add(p);
+    p.el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+    if (!p.vis) { p.el.style.visibility = 'visible'; p.vis = true; }
+  }
+  for (const p of pins) if (p.vis && !shown.has(p)) { p.el.style.visibility = 'hidden'; p.vis = false; if (!p.lbl) p.lblShown = null; }
+}
+
+/* ---------- boot ---------- */
+if (window.visualViewport) {
+  let kbWas = false;
+  const kb = () => {
+    const h = Math.max(0, window.innerHeight - visualViewport.height - visualViewport.offsetTop), open = h > 80;
+    document.documentElement.style.setProperty('--kb', h + 'px');
+    if (open !== kbWas) { kbWas = open; document.documentElement.classList.toggle('kb', open); }
+    requestAnimationFrame(frameView);
+  };
+  visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb);
+}
+drawSets(); drawSound(); meter(); applyTheme(); render();
+resize();
+new ResizeObserver(resize).observe(canvas);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { pins.forEach(p => p.w = 0); resize(); });
+Object.assign(cam, home());
+if (!reduce) {
+  Object.assign(cam, { pol: 0.05, dist: fit * 1.2, az: -0.5 });
+  fly(home(), 1700);
+  const t0 = performance.now();
+  [...pins].sort((a, b) => a.g.position.x - b.g.position.x).forEach((p, i) => p.delay = t0 + 500 + i * 28);
+}
+requestAnimationFrame(frame);
+})();
+</script>
