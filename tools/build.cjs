@@ -3,7 +3,7 @@
 // Outputs:
 //   index.html, sw.js        – GitHub Pages version (installable, works offline after first visit)
 //   dist/offline.html        – single file with everything inlined, opens with a double-click
-//   dist/artifact.html       – page body for a claude.ai artifact (three.js from cdnjs)
+//   dist/artifact.html       – complete page for a claude.ai artifact (three.js from cdnjs)
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -87,8 +87,20 @@ ${bodyPart.replace('<!--__THREE__-->', () => '<script>' + three + '</script>')}
 </html>
 `);
 
-// claude.ai artifact body
-wr('dist/artifact.html', src.replace('<!--__THREE__-->', '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>'));
+// claude.ai artifact: one complete document, three.js from cdnjs
+const search = 'Interaktívna 3D slepá mapa Ázie pre školskú geografiu. Žiak si vyberie tému (pobrežie, povrch, vodstvo, podnebie), prezerá miesta na mape a skúša sa v kvízoch: nájdi miesto, vyber názov, napíš názov a otázky z poznámok. Vyzerá ako trojrozmerná stolová mapa so špendlíkmi, riekami a obrysmi pohorí, nížin a púští. Slepá mapa, zemepisný kvíz, geografia Ázie.';
+if (!headPart.includes('</title>')) throw new Error('no <title> in src');
+wr('dist/artifact.html', `<!DOCTYPE html>
+<html lang="sk">
+<head>
+${baseMeta}
+<style>[hidden]{display:none!important}</style>
+${headPart.replace('</title>', `</title>\n<meta name="claude:search" content="${search}">`)}</head>
+<body>
+${bodyPart.replace('<!--__THREE__-->', '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>')}
+</body>
+</html>
+`);
 
 for (const f of ['index.html', 'sw.js', 'dist/offline.html', 'dist/artifact.html']) console.log(f.padEnd(20), fs.statSync(path.join(root, f)).size, 'B');
 console.log('cache version', version);
