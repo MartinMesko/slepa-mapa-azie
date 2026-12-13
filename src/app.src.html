@@ -12,6 +12,7 @@
   --good:#12935a; --on-good:#ffffff; --good-bg:#def4e8;
   --bad:#d4324e; --on-bad:#ffffff; --bad-bg:#fde3e8;
   --pol:#e07a0c; --ost:#7a48e6; --voda:#1489c2; --bonus:#d93b7d;
+  --hory:#4a4458; --niz:#2d6cdf; --plos:#9a5a2a; --jaz:#0b8fa3; --pasma:#0c8a6e;
   --sea-deep:#2f80c6; --sea-shallow:#86d3e8; --sea-foam:#ffffff; --board:#1c4c82;
   --sun:1; --statusband:#16223d;
   --shadow:0 10px 30px rgba(22,34,61,.18);
@@ -27,6 +28,7 @@
   --good:#49d492; --on-good:#052819; --good-bg:#123a2b;
   --bad:#ff7790; --on-bad:#3d0612; --bad-bg:#47202b;
   --pol:#ffa648; --ost:#b193ff; --voda:#5cc4f0; --bonus:#ff7fb1;
+  --hory:#c9c4dc; --niz:#84aaff; --plos:#dba26c; --jaz:#5fd6e6; --pasma:#52d6b4;
   --sea-deep:#15406f; --sea-shallow:#2c7ba0; --sea-foam:#bfe6f5; --board:#0c2444;
   --sun:.8; --statusband:#0b1226;
   --shadow:0 10px 30px rgba(0,0,0,.5);
@@ -40,6 +42,7 @@
   --good:#49d492; --on-good:#052819; --good-bg:#123a2b;
   --bad:#ff7790; --on-bad:#3d0612; --bad-bg:#47202b;
   --pol:#ffa648; --ost:#b193ff; --voda:#5cc4f0; --bonus:#ff7fb1;
+  --hory:#c9c4dc; --niz:#84aaff; --plos:#dba26c; --jaz:#5fd6e6; --pasma:#52d6b4;
   --sea-deep:#15406f; --sea-shallow:#2c7ba0; --sea-foam:#bfe6f5; --board:#0c2444;
   --sun:.8; --statusband:#0b1226;
   --shadow:0 10px 30px rgba(0,0,0,.5);
@@ -75,6 +78,10 @@ input{-webkit-user-select:text;user-select:text}
 .meter .track{width:96px;height:8px;border-radius:99px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .meter .track i{display:block;height:100%;width:0;background:var(--sun-y);border-radius:99px;transition:width .5s}
 .mid{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.topics{display:flex;gap:2px;padding:3px;border-radius:14px;background:var(--panel);box-shadow:0 2px 8px rgba(22,34,61,.12);max-width:100%}
+.topics button{border:0;background:transparent;padding:6px 13px;border-radius:11px;font:500 14px/1.1 var(--font-d);white-space:nowrap;cursor:pointer;color:var(--ink-2)}
+.topics button:hover{color:var(--ink)}
+.topics button[aria-selected="true"]{background:var(--sun-y);color:var(--on-sun)}
 .tabs{display:flex;gap:2px;padding:4px;border-radius:16px;background:var(--panel);box-shadow:var(--shadow);max-width:100%;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar,.sets::-webkit-scrollbar{display:none}
 .tabs button{border:0;background:transparent;padding:8px 14px;border-radius:12px;font:500 15px/1.1 var(--font-d);white-space:nowrap;cursor:pointer;color:var(--ink-2)}
@@ -178,6 +185,13 @@ input{-webkit-user-select:text;user-select:text}
 /* phones (iPhone 13 mini = 375 × 812) */
 .xs-show{display:none}
 @media (max-width:520px){
+  .top{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"topics meter tools" "tabs tabs tabs" "sets sets sets";align-items:center}
+  .brand,.mid{display:contents}
+  .brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .topics{grid-area:topics;justify-self:start;padding:3px}
+  .topics button{padding:7px 8px;font-size:13.5px}
+  .meter{grid-area:meter}.tools{grid-area:tools}.tabs{grid-area:tabs}.sets{grid-area:sets}
+  .meter .track{display:none}
   .ui{gap:8px;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:calc(8px + env(safe-area-inset-bottom,0px) + var(--kb,0px));
     padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
   .top{gap:8px}
@@ -190,7 +204,7 @@ input{-webkit-user-select:text;user-select:text}
   .chipbtn.icon{width:34px;height:34px;padding:0;display:grid;place-items:center}
   .tabs{justify-content:space-between;border-radius:14px;padding:3px}
   .tabs button{flex:1 1 auto;padding:9px 4px;font-size:13.5px;border-radius:11px}
-  .sets{justify-content:space-between;overflow:visible;flex-wrap:wrap;gap:5px;padding:0}
+  .sets{justify-content:center;overflow:visible;flex-wrap:wrap;gap:6px;padding:0}
   .set{padding:5px 9px 5px 7px;gap:5px;font-size:12.5px}
   .set i{width:10px;height:10px}
   .set small{display:none}
@@ -250,6 +264,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       </div>
     </div>
     <div class="mid">
+      <div class="topics" role="tablist" aria-label="Téma" id="topics"></div>
       <div class="tabs" role="tablist" aria-label="Režim" id="tabs">
         <button role="tab" id="tab-learn" data-mode="learn" aria-selected="true">Prehliadka</button>
         <button role="tab" id="tab-find" data-mode="find" aria-selected="false">Nájdi<span class="xs-hide"> na mape</span></button>
@@ -308,9 +323,14 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
 const mastery = saved.m || {};
 let soundOn = saved.s !== false;
-const decks = new Set((saved.d || []).filter(d => CATS[d]));
-if (!decks.size) ['pol', 'ost', 'voda'].forEach(d => decks.add(d));
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ m: mastery, s: soundOn, d: [...decks] })); } catch (e) {} };
+// every topic remembers which of its groups are switched on
+let topic = TOPICS.some(t => t.id === saved.t) ? saved.t : TOPICS[0].id;
+const savedDecks = Array.isArray(saved.d) ? { [TOPICS[0].id]: saved.d } : (saved.d || {});
+const deckSets = {};
+for (const t of TOPICS) { const v = (savedDecks[t.id] || []).filter(d => t.decks.includes(d)); deckSets[t.id] = new Set(v.length ? v : (t.on || t.decks)); }
+let decks = deckSets[topic];
+const topicOf = () => TOPICS.find(t => t.id === topic);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ m: mastery, s: soundOn, t: topic, d: Object.fromEntries(TOPICS.map(t => [t.id, [...deckSets[t.id]]])) })); } catch (e) {} };
 
 /* ---------- geometry helpers ---------- */
 const D2R = Math.PI / 180;
@@ -554,7 +574,7 @@ const pins = ITEMS.map((it, i) => {
   const disc = new THREE.Mesh(discGeo, discMat); disc.position.y = 0.04;
   g.add(disc, stem, head);
   const baseY = it.land ? LAND_H : 0;
-  const q = wxz(it.lon, it.lat);
+  const q = it.river ? [RIVERS[it.id].pin[0] / GEO.q - W / 2, -(RIVERS[it.id].pin[1] / GEO.q - H / 2)] : wxz(it.lon, it.lat);
   g.position.set(q[0], baseY, q[1]);
   g.visible = false; scene.add(g);
   const el = document.createElement('div'); el.className = 'lbl';
@@ -565,6 +585,88 @@ const pins = ITEMS.map((it, i) => {
     delay: 0, ph: i * 1.7, sx: 0, sy: 0, onScreen: false, w: 0, s: 1 };
 });
 const pinOf = id => pins.find(p => p.it.id === id);
+
+/* ---------- overlays drawn on the map: rivers, landform outlines, the Europe–Asia border ----------
+   Lines are ribbons whose width is set in screen pixels every frame, so they stay readable at any zoom. */
+const overlays = [];
+function ribbonGeo(lines, y) {          // lines: polylines of [x, z]; y: height or a function of the point
+  const pos = [], dir = [];
+  for (const pts of lines) {
+    const n = pts.length; if (n < 2) continue;
+    const N = [];
+    for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; N.push([-dz / l, dx / l]); }
+    for (let i = 0; i < n - 1; i++) {
+      const a = pts[i], b = pts[i + 1], ya = typeof y === 'function' ? y(a) : y, yb = typeof y === 'function' ? y(b) : y;
+      for (const [q, nn, sg, yy] of [[a, N[i], 1, ya], [a, N[i], -1, ya], [b, N[i + 1], 1, yb], [a, N[i], -1, ya], [b, N[i + 1], -1, yb], [b, N[i + 1], 1, yb]]) { pos.push(q[0], yy, q[1]); dir.push(nn[0] * sg, nn[1] * sg); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('dir', new THREE.Float32BufferAttribute(dir, 2));
+  return g;
+}
+function lineMesh(lines, y, color, px, order) {
+  const m = new THREE.Mesh(ribbonGeo(lines, y), new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(color) }, w: { value: 0.5 }, opacity: { value: 1 } },
+    vertexShader: 'attribute vec2 dir; uniform float w; void main(){ vec3 p = position + vec3(dir.x, 0.0, dir.y) * w; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+    fragmentShader: 'uniform vec3 color; uniform float opacity; void main(){ gl_FragColor = vec4(color, opacity); }',
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  m.userData.px = px; m.renderOrder = order; m.frustumCulled = false; m.visible = false;
+  scene.add(m); overlays.push(m);
+  return m;
+}
+// is a scene point (x, z) on land? used to lay the border line on the ground or on the water
+const polyBox = polys.map(p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of p[0]) { if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > d) d = q[1]; } return [a, b, c, d]; });
+const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+const onLand = (x, z) => polys.some((p, i) => { const b = polyBox[i], y = -z; if (x < b[0] || x > b[2] || y < b[1] || y > b[3] || !inRing(p[0], x, y)) return false; for (let h = 1; h < p.length; h++) if (inRing(p[h], x, y)) return false; return true; });
+
+// rivers
+const RIVER_BLUE = 0x1f7fe0;
+for (const p of pins) {
+  if (!p.it.river) continue;
+  const lines = RIVERS[p.it.id].l.map(r => { const o = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; o.push([x / GEO.q - W / 2, -(y / GEO.q - H / 2)]); } return o; });
+  p.riv = lineMesh(lines, LAND_H + 0.07, RIVER_BLUE, 1.7, 3);
+}
+// landforms: a tinted area with an outline, like the hand-drawn shapes on the worksheet
+const chaikin = (pts, rounds) => { for (let k = 0; k < rounds; k++) { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } pts = o; } return pts; };
+function bandAround(spine, w) {         // a rounded band of half-width w along a line of [x, y] points
+  const d = [];
+  for (let i = 0; i < spine.length - 1; i++) { const a = spine[i], b = spine[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.5)); for (let j = 0; j < n; j++) d.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); }
+  d.push(spine[spine.length - 1]);
+  const L = [], R = [];
+  for (let i = 0; i < d.length; i++) { const a = d[Math.max(0, i - 1)], b = d[Math.min(d.length - 1, i + 1)]; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; L.push([d[i][0] - dy / l * w, d[i][1] + dx / l * w]); R.push([d[i][0] + dy / l * w, d[i][1] - dx / l * w]); }
+  const cap = (c, from) => { const ang = Math.atan2(c[1] - from[1], c[0] - from[0]); return [0.2, 0.4, 0.6, 0.8].map(t => { const a = ang + Math.PI / 2 - Math.PI * t; return [c[0] + Math.cos(a) * w, c[1] + Math.sin(a) * w]; }); };
+  return [...L, ...cap(d[d.length - 1], d[d.length - 2]), ...R.reverse(), ...cap(d[0], d[1])];
+}
+const DECAL = { pohoria: 0x2b2b3a, niziny: 0x2d6cdf, puste: 0xe07a0c, plosiny: 0x8a4b1e };
+for (const p of pins) {
+  const sh = p.it.shape; if (!sh) continue;
+  const pts = sh.spine ? chaikin(bandAround(sh.spine.map(q => proj(q[0], q[1])), sh.w), 1) : chaikin(sh.poly.map(q => proj(q[0], q[1])), 2);
+  const geo = new THREE.ShapeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(q[0], q[1]))));
+  geo.rotateX(-Math.PI / 2);
+  const color = DECAL[p.it.cat] || 0x2b2b3a;
+  const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  fill.position.y = LAND_H + 0.04; fill.renderOrder = 1; fill.visible = false; scene.add(fill);
+  const ring = pts.map(q => [q[0], -q[1]]); ring.push(ring[0]);
+  p.decal = { fill, color, line: lineMesh([ring], LAND_H + 0.06, color, 1.3, 2) };
+}
+// the border between Europe and Asia: a dashed line laid on the land and on the water
+const borderLine = (() => {
+  const pts = BORDER.map(q => wxz(q[0], q[1])), dashes = [];
+  const DASH = 1.7, GAP = 1.1;
+  let cur = null, left = DASH, drawing = true;
+  for (let i = 0; i < pts.length - 1; i++) {
+    let a = pts[i]; const b = pts[i + 1];
+    let seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    while (seg > 1e-6) {
+      const step = Math.min(seg, left), t = step / seg, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      if (drawing) { if (!cur) cur = [a]; cur.push(q); }
+      a = q; seg -= step; left -= step;
+      if (left <= 1e-6) { if (drawing && cur) { dashes.push(cur); cur = null; } drawing = !drawing; left = drawing ? DASH : GAP; }
+    }
+  }
+  if (cur) dashes.push(cur);
+  return lineMesh(dashes, q => onLand(q[0], q[1]) ? LAND_H + 0.09 : 0.16, 0xe8498a, 1.6, 4);
+})();
 const ringMat = new THREE.MeshBasicMaterial({ color: COL.target, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
 const ringGeo = new THREE.RingGeometry(1.25, 1.75, 40); ringGeo.rotateX(-Math.PI / 2);
 const rings = [0, 1].map(() => { const m = new THREE.Mesh(ringGeo, ringMat.clone()); m.visible = false; scene.add(m); return m; });
@@ -814,15 +916,22 @@ function sfx(kind) {
 const G = { mode: 'learn', queue: [], cur: null, tries: 0, total: 0, first: 0, misses: new Set(), solved: new Set(), phase: 'ask',
   sel: null, namesOn: true, listOpen: false, opts: [], picked: null, fb: null, fbClass: '', revealed: false, flash: new Map(), round: null };
 let timer = 0;
-const pool = () => ITEMS.filter(i => decks.has(i.cat));
+const inDecks = i => decks.has(i.cat) || (!!i.also && decks.has(i.also));
+function pool() {
+  const ps = ITEMS.filter(inDecks);
+  // the border on its own is learned in order: 1. Ural ... 11. Egejské more
+  return decks.size === 1 && decks.has('hranica') ? ps.sort((a, b) => a.ord - b.ord) : ps;
+}
+const topicItems = () => ITEMS.filter(i => CATS[i.cat].topic === topic);
+const notesOf = () => NOTES.filter(n => n.t === topic);
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const kindChip = it => `<span class="kind" style="--c:${CATS[it.cat].css}">${esc(it.kind)}</span>`;
+const kindChip = it => `<span class="kind" style="--c:${CATS[it.cat].css}">${esc(it.kind)}${it.ord && decks.has('hranica') ? ` · ${it.ord}. na hranici` : ''}</span>`;
 const stars = (n, of = 3) => { let s = ''; for (let i = 0; i < of; i++) s += i < n ? '<b>★</b>' : '★'; return s; };
 function bump(id, d) { mastery[id] = clamp((mastery[id] || 0) + d, 0, 3); save(); meter(); }
 function meter() {
-  const n = ITEMS.filter(i => (mastery[i.id] || 0) >= 2).length;
-  $('#meterTxt').textContent = `${n} / ${ITEMS.length}`;
-  $('#meterBar').style.width = (n / ITEMS.length * 100) + '%';
+  const all = topicItems(), n = all.filter(i => (mastery[i.id] || 0) >= 2).length;
+  $('#meterTxt').textContent = `${n} / ${all.length}`;
+  $('#meterBar').style.width = (n / all.length * 100) + '%';
 }
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 function lev(a, b) {
@@ -833,8 +942,10 @@ function lev(a, b) {
 }
 function checkTyped(it, raw) {
   const v = norm(raw); if (!v) return null;
-  const full = norm(it.n), bare = full.replace(/ (polostrov|ostrovy|ostrov|more|ocean|zaliv|prieliv|prieplav)$/, '');
-  const ok = new Set([full, bare, ...(it.alt || []).map(norm)]);
+  // "Chuang-che (Žltá rieka)" may be answered with either name; the word for the kind of place may be left out
+  const m = it.n.match(/^(.*?)\s*\((.*)\)$/), ok = new Set((it.alt || []).map(norm));
+  for (const nm of m ? [it.n, m[1], m[2]] : [it.n]) { const full = norm(nm); ok.add(full); ok.add(full.replace(/ (polostrov|ostrovy|ostrov|more|ocean|zaliv|prieliv|prieplav|jazero|nizina|nahorna plosina|plosina|rieka|pasmo|podnebie|znizenina)$/, '')); }
+  ok.delete('');
   if (ok.has(v)) return 'exact';
   for (const o of ok) if (o.length >= 6 && lev(o, v) <= 1) return 'near';
   return 'no';
@@ -844,7 +955,7 @@ function setMode(m) {
   clearTimeout(timer);
   G.mode = m; G.sel = null; G.cur = null; G.listOpen = false; G.flash.clear(); G.revealed = false;
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
-  $('#sets').hidden = m === 'notes';
+  $('#sets').hidden = m === 'notes' || topicOf().decks.length < 2;
   if (m === 'learn') { G.phase = 'ask'; flyHome(800); render(); }
   else { if (m === 'find' || m === 'notes') flyHome(800); startRound(); }
   reframe();
@@ -857,7 +968,7 @@ function reframe() {
   if (was && Math.abs(fit - oldFit) > 0.5) fly(home(), 450);
 }
 function startRound(items) {
-  const src = items || (G.mode === 'notes' ? NOTES : pool());
+  const src = items || (G.mode === 'notes' ? notesOf() : pool());
   G.round = src;
   G.queue = shuffle(src); G.total = G.queue.length; G.first = 0; G.misses = new Set(); G.solved = new Set(); G.flash.clear();
   nextQ();
@@ -1003,7 +1114,7 @@ card.addEventListener('click', e => {
   else if (act === 'list') { G.listOpen = !G.listOpen; render(); }
   else if (act === 'quiz') setMode('find');
   else if (act === 'continue') nextQ();
-  else if (act === 'again') startRound(G.mode === 'notes' ? NOTES : pool());
+  else if (act === 'again') startRound(G.mode === 'notes' ? notesOf() : pool());
   else if (act === 'retry') startRound((G.round || []).filter(x => G.misses.has(x.id)));
   else if (act === 'learn') setMode('learn');
   else if (act === 'reveal') {
@@ -1065,11 +1176,37 @@ function syncScene() {
     p.want = want; p.click = click; p.lbl = want ? lbl : null;
     if (p.state !== state) { p.state = state; p.mat.color.setHex(state === 'cat' ? CATS[p.it.cat].pin : COL[state]); p.mat.emissive.setHex(state === 'target' ? 0x553300 : 0x000000); }
   }
+  borderLine.visible = topic === 'pobrezie' && decks.has('hranica');
+  for (const p of pins) {
+    const hot = p === ringPin || p.state === 'target', tint = p.state === 'good' ? COL.good : p.state === 'bad' ? COL.bad : hot ? 0xffb300 : null;
+    if (p.riv) {
+      p.riv.visible = topic === 'vodstvo';
+      p.riv.material.uniforms.color.value.setHex(tint || RIVER_BLUE); p.riv.userData.px = hot ? 3.2 : 1.7; p.riv.renderOrder = hot ? 6 : 3;
+    }
+    if (p.decal) {
+      const on = topic === 'povrch' && inPool.has(p.it.id);
+      p.decal.fill.visible = p.decal.line.visible = on;
+      p.decal.fill.material.color.setHex(tint || p.decal.color); p.decal.fill.material.opacity = tint ? 0.5 : 0.24;
+      p.decal.line.material.uniforms.color.value.setHex(tint || p.decal.color); p.decal.line.userData.px = hot ? 2.2 : 1.3;
+    }
+  }
+  lblDirty = true;
 }
 
 /* ---------- top bar ---------- */
+function drawTopics() {
+  $('#topics').innerHTML = TOPICS.map(t => `<button role="tab" id="topic-${t.id}" data-topic="${t.id}" aria-selected="${t.id === topic}">${t.name}</button>`).join('');
+}
+function setTopic(id) {
+  if (id === topic || !TOPICS.some(t => t.id === id)) return;
+  topic = id; decks = deckSets[id];
+  save(); drawTopics(); drawSets(); meter();
+  setMode('learn');
+}
+$('#topics').addEventListener('click', e => { const b = e.target.closest('[data-topic]'); if (b) setTopic(b.dataset.topic); });
 function drawSets() {
-  $('#sets').innerHTML = Object.keys(CATS).map(k => `<button class="set" id="set-${k}" data-set="${k}" aria-pressed="${decks.has(k)}" style="--c:${CATS[k].css}"><i></i><span class="xs-hide">${CATS[k].name}</span><span class="xs-show">${CATS[k].short}</span> <small>${ITEMS.filter(i => i.cat === k).length}</small></button>`).join('');
+  $('#sets').innerHTML = topicOf().decks.map(k => `<button class="set" id="set-${k}" data-set="${k}" aria-pressed="${decks.has(k)}" style="--c:${CATS[k].css}"><i></i><span class="xs-hide">${CATS[k].name}</span><span class="xs-show">${CATS[k].short}</span> <small>${ITEMS.filter(i => i.cat === k || i.also === k).length}</small></button>`).join('');
+  $('#sets').hidden = G.mode === 'notes' || topicOf().decks.length < 2;
 }
 $('#sets').addEventListener('click', e => {
   const b = e.target.closest('[data-set]'); if (!b) return;
@@ -1114,6 +1251,8 @@ function frame(now) {
   }
   applyCam();
   waterMat.uniforms.t.value = reduce ? 0 : t;
+  const unitPerPx = cam.dist * Math.tan(camera.fov * D2R / 2) * 2 / vh;
+  for (const m of overlays) if (m.visible) m.material.uniforms.w.value = m.userData.px * unitPerPx;
   for (const [id, until] of G.flash) if (now > until) { G.flash.delete(id); syncScene(); }
 
   const k = clamp(cam.dist / 125, 0.25, 4) * pinK;
@@ -1214,9 +1353,13 @@ function placeLabels() {
   // only pins that are really in view between the top bar and the card get a name
   const B = { l: 3, r: vw - 3, t: uiTop + 3, b: uiBot - 3 }, mid = project(0, 0, 0);
   const act = pins.filter(p => p.lbl && p.onScreen && p.cur > 0.5 && (PRIO[p.lbl] < 2 || (p.sy > B.t - 6 && p.sy < B.b + 6 && p.sx > -4 && p.sx < vw + 4)));
-  for (const p of act) if (p.lblKey !== p.lbl) {
-    p.el.className = 'lbl ' + p.lbl; p.txt.textContent = p.lbl === 'plain' ? p.it.s : p.it.n;
-    p.lblKey = p.lbl; p.w = 0;
+  const numbered = decks.has('hranica');
+  for (const p of act) {
+    const key = p.lbl + (numbered && p.it.ord ? '#' : '');
+    if (p.lblKey === key) continue;
+    p.el.className = 'lbl ' + p.lbl;
+    p.txt.textContent = (numbered && p.it.ord ? p.it.ord + '. ' : '') + (p.lbl === 'plain' ? p.it.s : p.it.n);
+    p.lblKey = key; p.w = 0;
   }
   for (const p of act) if (!p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
 
@@ -1371,7 +1514,7 @@ if (window.visualViewport) {
   };
   visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb);
 }
-drawSets(); drawSound(); meter(); applyTheme(); render();
+drawTopics(); drawSets(); drawSound(); meter(); applyTheme(); render();
 resize();
 new ResizeObserver(resize).observe(canvas);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { pins.forEach(p => { p.w = 0; p.lblKey = null; }); resize(); });

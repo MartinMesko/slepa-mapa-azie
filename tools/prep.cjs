@@ -5,6 +5,8 @@
 //   npm install --no-save world-atlas@2.0.2 topojson-client@3.1.0 polygon-clipping@0.15.7
 //   node tools/prep.cjs [dirWithNodeModules]
 //
+// Also writes src/rivers.js and cuts the worksheet's lakes out of the land (see tools/extract-water.cjs).
+//
 // The projection centre and the frame were fitted to a photo of the worksheet (92 % overlap).
 const fs = require('fs');
 const path = require('path');
@@ -51,6 +53,13 @@ for (const p of near) {
   if (a >= X0 && c <= X1 && b >= Y0 && d <= Y1) { out.push(p); continue; }
   try { out.push(...pc.intersection([p], rect)); } catch (e) { console.log('clip failed', e.message, bbox(p[0])); }
 }
+
+// Lakes from the "Vodstvo" worksheet (Baikal, Balkhash, Issyk-Kul, Aral, Dead Sea) become holes in the land,
+// so they show as water. The rivers go to src/rivers.js. Both come from tools/data/asia-water.json.
+const water = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'asia-water.json'), 'utf8'));
+const lakePolys = water.lakes.map(l => l.rings.map(r => r.map(([lon, lat]) => proj(lon, lat))));
+out = pc.difference(out, lakePolys);
+console.log('lakes cut out', lakePolys.length, '-> land polygons', out.length);
 
 const area = r => { let s = 0; for (let i = 0, n = r.length, j = n - 1; i < n; j = i++) s += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return Math.abs(s / 2); };
 function dp(pts, tol) {
@@ -105,6 +114,33 @@ for (const p of out) {
   }));
 }
 enc.sort((a, b) => b[0].length - a[0].length);
+// rivers: same projection, simplified, with the pin snapped to the river itself
+const rivers = {};
+let rpts = 0;
+for (const [id, r] of Object.entries(water.rivers)) {
+  const target = proj(r.pin[0], r.pin[1]);
+  let pin = null, pd = Infinity;
+  const lines = [];
+  for (const line of r.lines) {
+    const pts = line.map(([lon, lat]) => proj(lon, lat));
+    for (const q of pts) { const d = (q[0] - target[0]) ** 2 + (q[1] - target[1]) ** 2; if (d < pd) { pd = d; pin = q; } }
+    const qd = [];
+    for (const [x, y] of dp(pts, 0.03)) {
+      const X = Math.round((x - X0) * Q), Y = Math.round((y - Y0) * Q), l = qd[qd.length - 1];
+      if (!l || l[0] !== X || l[1] !== Y) qd.push([X, Y]);
+    }
+    if (qd.length < 2) continue;
+    rpts += qd.length;
+    const flat = []; let px = 0, py = 0;
+    for (const [x, y] of qd) { flat.push(x - px, y - py); px = x; py = y; }
+    lines.push(flat);
+  }
+  if (Math.sqrt(pd) > 3) console.log('WARNING pin far from river', id, Math.sqrt(pd).toFixed(1));
+  rivers[id] = { pin: [Math.round((pin[0] - X0) * Q), Math.round((pin[1] - Y0) * Q)], l: lines };
+}
+fs.writeFileSync(path.join(root, 'src/rivers.js'), `const RIVERS=${JSON.stringify(rivers)};\n`);
+console.log('rivers', Object.keys(rivers).length, 'points', rpts, 'bytes', fs.statSync(path.join(root, 'src/rivers.js')).size);
+
 const meta = { lon0: LON0, lat0: LAT0, k: K, x0: X0, x1: X1, y0: Y0, y1: Y1, q: Q };
 const js = `const GEO=${JSON.stringify(meta)};\nconst LAND=${JSON.stringify(enc)};\n`;
 fs.writeFileSync(path.join(root, 'src/land.js'), js);

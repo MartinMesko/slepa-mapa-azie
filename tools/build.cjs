@@ -13,7 +13,7 @@ const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 const wr = (f, s) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), s); };
 
 let src = rd('src/app.src.html');
-const data = rd('src/land.js') + rd('src/items.js');
+const data = rd('src/land.js') + rd('src/rivers.js') + rd('src/items.js');
 src = src.replace('/*__DATA__*/', () => data);
 const cut = src.indexOf('<canvas');
 if (cut < 0) throw new Error('no <canvas> in src');
